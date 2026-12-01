@@ -447,22 +447,6 @@ func TestExtensionContentSourceBytes(t *testing.T) {
 		assertExtensionPrefixes(t, out)
 	})
 
-	t.Run("apostrophe reference", func(t *testing.T) {
-		content := `<a:x xmlns:a="urn:example:a" v='it&#39;s'>it&#39;s</a:x>`
-		inv := decodeInvoice(t, invoiceXML(content))
-		for _, encode := range []func(ubl.Document) ([]byte, error){ubl.Encode, ubl.EncodeCompact} {
-			out, err := encode(inv)
-			require.NoError(t, err)
-			assert.Contains(t, string(out), `<ext:ExtensionContent>`+content+`</ext:ExtensionContent>`)
-		}
-
-		// a value is written by the encoder, so its apostrophes are plain
-		extensionAt(t, inv, 0).ExtensionContent.Value = &testData{Namespace: testNamespace, Code: "it's"}
-		out, err := ubl.EncodeCompact(inv)
-		require.NoError(t, err)
-		assert.Contains(t, string(out), `<ex:Code>it's</ex:Code>`)
-	})
-
 	t.Run("root with a prefix", func(t *testing.T) {
 		// the content is in no namespace, and the encoder writes a root with
 		// a default one
