@@ -1,0 +1,160 @@
+{
+	"$schema": "https://gobl.org/draft-0/envelope",
+	"head": {
+		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
+		"dig": {
+			"alg": "sha256",
+			"val": "168677e2ae920e9dc385c58f398fb3d1a85516d2d1c711da25eb8f702e68b877"
+		}
+	},
+	"doc": {
+		"$schema": "https://gobl.org/draft-0/bill/invoice",
+		"$regime": "FR",
+		"$addons": [
+			"eu-en16931-v2017"
+		],
+		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
+		"type": "standard",
+		"code": "NOTES-ML-1",
+		"issue_date": "2026-01-01",
+		"currency": "EUR",
+		"tax": {
+			"rounding": "currency",
+			"ext": {
+				"untdid-document-type": "380"
+			}
+		},
+		"supplier": {
+			"name": "Seller SA",
+			"tax_id": {
+				"country": "FR",
+				"code": "59381511039"
+			},
+			"inboxes": [
+				{
+					"scheme": "0002",
+					"code": "381511039"
+				}
+			],
+			"addresses": [
+				{
+					"locality": "Paris",
+					"country": "FR"
+				}
+			]
+		},
+		"customer": {
+			"name": "Buyer SA",
+			"inboxes": [
+				{
+					"scheme": "0002",
+					"code": "820731115"
+				}
+			],
+			"addresses": [
+				{
+					"locality": "Paris",
+					"country": "FR"
+				}
+			]
+		},
+		"lines": [
+			{
+				"i": 1,
+				"quantity": "1",
+				"item": {
+					"name": "Transport",
+					"price": "1000.00",
+					"unit": "item",
+					"ext": {
+						"untdid-unit": "EA"
+					}
+				},
+				"sum": "1000.00",
+				"taxes": [
+					{
+						"cat": "VAT",
+						"key": "standard",
+						"percent": "20.00%",
+						"ext": {
+							"untdid-tax-category": "S"
+						}
+					}
+				],
+				"total": "1000.00",
+				"notes": [
+					{
+						"text": "Transport Paris - Lyon\nEnlèvement le 02/01/2026",
+						"ext": {
+							"untdid-text-subject": "AAI"
+						}
+					}
+				]
+			}
+		],
+		"ordering": {
+			"code": "REF-1"
+		},
+		"payment": {
+			"terms": {
+				"due_dates": [
+					{
+						"date": "2026-02-01",
+						"amount": "1200.00",
+						"percent": "100%"
+					}
+				]
+			}
+		},
+		"totals": {
+			"sum": "1000.00",
+			"total": "1000.00",
+			"taxes": {
+				"categories": [
+					{
+						"code": "VAT",
+						"rates": [
+							{
+								"key": "standard",
+								"ext": {
+									"untdid-tax-category": "S"
+								},
+								"base": "1000.00",
+								"percent": "20.00%",
+								"amount": "200.00"
+							}
+						],
+						"amount": "200.00"
+					}
+				],
+				"sum": "200.00"
+			},
+			"tax": "200.00",
+			"total_with_tax": "1200.00",
+			"payable": "1200.00"
+		},
+		"notes": [
+			{
+				"text": "CONDITIONS DE PAIEMENT\nLes prestations de service sont payables comptant à réception de la facture, sans escompte.",
+				"ext": {
+					"untdid-text-subject": "AAB"
+				}
+			},
+			{
+				"text": "CGV consultables sur notre site :\nhttps://www.example.com/cgv",
+				"ext": {
+					"untdid-text-subject": "AAI"
+				}
+			},
+			{
+				"text": "Indemnité forfaitaire pour frais de recouvrement : 40 EUR.",
+				"ext": {
+					"untdid-text-subject": "PMT"
+				}
+			},
+			{
+				"text": "Note libre\nsans code"
+			}
+		]
+	}
+}
