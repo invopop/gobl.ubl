@@ -19,8 +19,9 @@ var ErrNoExtensionContent = errors.New("no extension content")
 // attribute that declares the default namespace.
 const xmlnsPrefix = "xmlns"
 
-// rootNamespaces are the declarations every invoice root is written with, by
-// prefix. Extension content can rely on them.
+// rootNamespaces are the standard declarations an invoice root can be written
+// with, by prefix, as Invoice has a field for each. An exported invoice
+// declares all of them, and a decoded one only those its source root had.
 var rootNamespaces = map[string]string{
 	"cac":  NamespaceCAC,
 	"cbc":  NamespaceCBC,
