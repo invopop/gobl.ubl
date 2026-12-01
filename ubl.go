@@ -249,7 +249,10 @@ func Encode(doc Document) ([]byte, error) {
 		return nil, err
 	}
 
-	return append([]byte(xml.Header), plainApostrophes(doc, b)...), nil
+	// Go's xml.Marshal encodes single quotes as &#39,
+	// this is a quick fix
+	b = bytes.ReplaceAll(b, []byte("&#39;"), []byte("'"))
+	return append([]byte(xml.Header), b...), nil
 }
 
 // EncodeCompact returns the raw XML of the UBL document without
@@ -259,21 +262,6 @@ func EncodeCompact(doc Document) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append([]byte(xml.Header), plainApostrophes(doc, b)...), nil
-}
-
-// plainApostrophes writes apostrophes as they are, as xml.Marshal encodes
-// them as &#39;. The output is left as it is when the source bytes of an
-// extension hold that reference, since they must not change: inside an
-// attribute in single quotes, an apostrophe would end the value.
-func plainApostrophes(doc Document, b []byte) []byte {
-	ref := []byte("&#39;")
-	if inv, ok := doc.(*Invoice); ok && inv.Extensions != nil {
-		for _, ext := range inv.Extensions.Extension {
-			if ec := ext.ExtensionContent; ec != nil && ec.Value == nil && bytes.Contains(ec.Inner, ref) {
-				return b
-			}
-		}
-	}
-	return bytes.ReplaceAll(b, ref, []byte("'"))
+	b = bytes.ReplaceAll(b, []byte("&#39;"), []byte("'"))
+	return append([]byte(xml.Header), b...), nil
 }
