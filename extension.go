@@ -14,24 +14,6 @@ import (
 // decode.
 var ErrNoExtensionContent = errors.New("no extension content")
 
-// xmlnsPrefix is the prefix of namespace declarations. The decoder gives it
-// as the space of an attribute that declares a prefix, and as the name of the
-// attribute that declares the default namespace.
-const xmlnsPrefix = "xmlns"
-
-// rootNamespaces are the standard declarations an invoice root can be written
-// with, by prefix, as Invoice has a field for each. An exported invoice
-// declares all of them, and a decoded one only those its source root had.
-var rootNamespaces = map[string]string{
-	"cac":  NamespaceCAC,
-	"cbc":  NamespaceCBC,
-	"qdt":  NamespaceQDT,
-	"udt":  NamespaceUDT,
-	"ccts": NamespaceCCTS,
-	"xsi":  NamespaceXSI,
-	"ext":  NamespaceEXT,
-}
-
 // Extensions wraps a list of UBL extensions.
 type Extensions struct {
 	Extension []Extension `xml:"ext:UBLExtension"`
@@ -44,38 +26,33 @@ type Extension struct {
 }
 
 // ExtensionContent is the content of a UBL extension: one element of any
-// kind. It is carried without being interpreted. Decoding keeps the source
-// bytes and encoding writes them back, so the content of a document is not
-// changed by reading it. Use DecodeExtension to read the content into a type.
-//
-// The source bytes may use prefixes that the document declares above the
-// content. Only Decode records those declarations: content decoded on its
-// own, without its document, has just the ones of its element.
+// kind, carried as XML without being interpreted. Use NewExtension to make an
+// extension that holds a value, and DecodeExtension to read the content into
+// a type.
 type ExtensionContent struct {
-	// Value is the content to write. It must name its element with an
-	// XMLName field and declare every prefix it writes that is not one of
-	// the document root. When set, it is written instead of Inner.
-	Value any
-	// Inner is the content as it was read, byte for byte. A document in
-	// another encoding is read as UTF-8.
-	Inner []byte
-	// Namespaces are the declarations of the ext:ExtensionContent element
-	// itself, by prefix, with "" for the default namespace.
-	Namespaces map[string]string
-
-	// scope holds the declarations of the element's ancestors in the decoded
-	// document, which Inner may depend on.
-	scope map[string]string
-	// carried holds the ones of scope that the element must make itself
-	// when written, as the root of a written document does not make them.
-	carried map[string]string
+	// Value is the content to write, made by a converter. It must name its
+	// element with an XMLName field and declare the prefixes it writes,
+	// other than the ones the invoice root declares. An element it writes
+	// without a prefix is in the default namespace of that root. When set,
+	// it is written instead of XML.
+	Value any `xml:"-"`
+	// XML is the content as written inside ext:ExtensionContent. Decoding
+	// keeps the source bytes as they are.
+	XML []byte `xml:",innerxml"`
+	// Namespaces are the namespace declarations in scope at the content when
+	// it was decoded, made on ext:ExtensionContent or on any element above
+	// it, by prefix. The "" prefix is the default namespace, and an empty
+	// value means there is none. Encoding declares them all again on
+	// ext:ExtensionContent, so the prefixes in XML keep their meaning under
+	// any root.
+	Namespaces map[string]string `xml:"-"`
 }
 
-// extensionXML is how extension content is written and read: a value, or the
-// source bytes as they are.
+// extensionXML is how extension content is written: a value, or the bytes as
+// they are.
 type extensionXML struct {
 	Value any    `xml:",any"`
-	Inner []byte `xml:",innerxml"`
+	XML   []byte `xml:",innerxml"`
 }
 
 // NewExtension creates an extension that holds the value as its content. An
@@ -90,19 +67,21 @@ func NewExtension(uri string, value any) *Extension {
 	return ext
 }
 
-// DecodeExtension decodes the content of an extension into a new T. The ns
-// maps the prefixes of T's xml tags to their namespaces. It returns
+// DecodeExtension decodes the element of the content into a new T. The ns
+// maps the prefixes of T's xml tags to their namespaces. It also stands for
+// any prefix the content uses that is not in its Namespaces, as a value may
+// rely on the root for the standard ones. It returns
 // ErrNoExtensionContent when the content has no element.
 func DecodeExtension[T any](ec *ExtensionContent, ns map[string]string) (*T, error) {
 	if ec == nil {
 		return nil, ErrNoExtensionContent
 	}
-	// The content is decoded inside an element with every declaration it had
-	// in scope, as its prefixes may be declared anywhere above it.
+	// The content is read inside an element that declares its namespaces,
+	// as its prefixes may have been declared above it.
 	var buf bytes.Buffer
 	start := xml.StartElement{
 		Name: xml.Name{Local: "ExtensionContent"},
-		Attr: declarations(rootNamespaces, ec.scope, ec.Namespaces),
+		Attr: declarations(ns, ec.Namespaces),
 	}
 	if err := xml.NewEncoder(&buf).EncodeElement(ec.xml(), start); err != nil {
 		return nil, err
@@ -119,23 +98,28 @@ func DecodeExtension[T any](ec *ExtensionContent, ns map[string]string) (*T, err
 	return out.Value, nil
 }
 
-// MarshalXML writes the value, or else the source bytes unchanged.
+// MarshalXML writes the value, or else the bytes as they are, on an element
+// that declares the namespaces of the content.
 func (ec ExtensionContent) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
-	start.Attr = declarations(ec.carried, ec.Namespaces)
+	start.Attr = declarations(ec.Namespaces)
 	return e.EncodeElement(ec.xml(), start)
 }
 
-// UnmarshalXML keeps the source bytes of the content and the declarations of
-// its element.
-func (ec *ExtensionContent) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
-	var src extensionXML
+// UnmarshalXMLScope keeps the source bytes of the content and the namespace
+// declarations in scope at it. The xmlctx decoder that Decode uses calls it.
+func (ec *ExtensionContent) UnmarshalXMLScope(d *xml.Decoder, start xml.StartElement, scope map[string]string) error {
+	var src struct {
+		XML []byte `xml:",innerxml"`
+	}
 	if err := d.DecodeElement(&src, &start); err != nil {
 		return err
 	}
-	*ec = ExtensionContent{Inner: src.Inner}
-	if ns := declared(start.Attr); len(ns) > 0 {
-		ec.Namespaces = ns
+	if _, ok := scope[""]; !ok {
+		// unprefixed content is in no namespace, and stays so under a root
+		// that is written with a default one
+		scope[""] = ""
 	}
+	*ec = ExtensionContent{XML: src.XML, Namespaces: scope}
 	return nil
 }
 
@@ -143,7 +127,7 @@ func (ec ExtensionContent) xml() extensionXML {
 	if ec.Value != nil {
 		return extensionXML{Value: ec.Value}
 	}
-	return extensionXML{Inner: ec.Inner}
+	return extensionXML{XML: ec.XML}
 }
 
 // declarations returns the namespace declarations of the sets as attributes
@@ -155,7 +139,7 @@ func declarations(sets ...map[string]string) []xml.Attr {
 	}
 	attrs := make([]xml.Attr, 0, len(ns))
 	for _, p := range slices.Sorted(maps.Keys(ns)) {
-		name := xmlnsPrefix
+		name := "xmlns"
 		if p != "" {
 			name += ":" + p
 		}
@@ -164,94 +148,10 @@ func declarations(sets ...map[string]string) []xml.Attr {
 	return attrs
 }
 
-// rootDeclares reports whether an invoice root that has the declaration is
-// written with it. Any other declaration of a root is lost when it is written.
-func rootDeclares(prefix, uri string) bool {
-	if prefix == "" {
-		return uri == NamespaceUBLInvoice || uri == NamespaceUBLCreditNote
-	}
-	return rootNamespaces[prefix] == uri
-}
-
-// declared returns the namespace declarations among the attributes, by
-// prefix, with "" for the default namespace.
-func declared(attrs []xml.Attr) map[string]string {
-	ns := make(map[string]string)
-	for _, a := range attrs {
-		switch {
-		case a.Name.Space == xmlnsPrefix:
-			ns[a.Name.Local] = a.Value
-		case a.Name.Space == "" && a.Name.Local == xmlnsPrefix:
-			ns[""] = a.Value
-		}
-	}
-	return ns
-}
-
 // AddExtension adds a new extension to the ubl invoice
 func (ui *Invoice) AddExtension(extension *Extension) {
 	if ui.Extensions == nil {
 		ui.Extensions = &Extensions{}
 	}
 	ui.Extensions.Extension = append(ui.Extensions.Extension, *extension)
-}
-
-// setExtensionScopes records, on the content of each extension, the namespace
-// declarations of its ancestors: the root, ext:UBLExtensions and
-// ext:UBLExtension. The source bytes of the content may use their prefixes.
-// It also records which of them the content must carry when written: all but
-// the ones the root made and is written with. The data has just been decoded
-// into the invoice, so reading it again does not fail.
-func (ui *Invoice) setExtensionScopes(data []byte) {
-	if ui.Extensions == nil {
-		return
-	}
-	// path holds the declarations in scope on each open ancestor, and names
-	// the element to follow at each depth.
-	var path []map[string]string
-	names := []string{"UBLExtensions", "UBLExtension"}
-	exts := ui.Extensions.Extension
-	d := xmlctx.NewXMLDecoder(bytes.NewReader(data))
-	for tok, err := d.Token(); err == nil; tok, err = d.Token() {
-		switch t := tok.(type) {
-		case xml.StartElement:
-			scope := declared(t.Attr)
-			if depth := len(path); depth > 0 {
-				if t.Name != (xml.Name{Space: NamespaceEXT, Local: names[depth-1]}) {
-					_ = d.Skip()
-					continue
-				}
-				for p, uri := range path[depth-1] {
-					if _, ok := scope[p]; !ok {
-						scope[p] = uri
-					}
-				}
-			}
-			if len(path) < 2 {
-				path = append(path, scope)
-				continue
-			}
-			// an ext:UBLExtension
-			if _, ok := scope[""]; !ok {
-				scope[""] = "" // no default namespace, unlike the root that is written
-			}
-			if len(exts) > 0 {
-				if ec := exts[0].ExtensionContent; ec != nil {
-					ec.scope = scope
-					ec.carried = make(map[string]string)
-					for p, uri := range scope {
-						if path[0][p] != uri || !rootDeclares(p, uri) {
-							ec.carried[p] = uri
-						}
-					}
-				}
-				exts = exts[1:]
-			}
-			_ = d.Skip()
-		case xml.EndElement:
-			// Every other element is skipped to its end, and the root
-			// cannot end first, so this is the end of ext:UBLExtensions.
-			return
-		}
-	}
 }
