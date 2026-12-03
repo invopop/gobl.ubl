@@ -2,7 +2,6 @@ package ubl_test
 
 import (
 	"encoding/xml"
-	"maps"
 	"strings"
 	"testing"
 
@@ -54,29 +53,8 @@ const (
 
 var testNamespaces = map[string]string{"ex": testNamespace, "cbc": ubl.NamespaceCBC}
 
-// rootNamespaces are the declarations of the root of invoiceXML and of
-// document.
-var rootNamespaces = map[string]string{
-	"":    ubl.NamespaceUBLInvoice,
-	"cac": ubl.NamespaceCAC,
-	"cbc": ubl.NamespaceCBC,
-	"ext": ubl.NamespaceEXT,
-}
-
-// rootDeclarations are rootNamespaces as encoding writes them on
-// ext:ExtensionContent, sorted by prefix.
-const rootDeclarations = `xmlns="` + ubl.NamespaceUBLInvoice + `" xmlns:cac="` + ubl.NamespaceCAC +
-	`" xmlns:cbc="` + ubl.NamespaceCBC + `" xmlns:ext="` + ubl.NamespaceEXT + `"`
-
-// with returns rootNamespaces with the declarations of more added.
-func with(more map[string]string) map[string]string {
-	ns := maps.Clone(rootNamespaces)
-	maps.Copy(ns, more)
-	return ns
-}
-
-// document is a root with the declarations of invoiceXML, so that extensions
-// can be encoded and decoded again in place.
+// document is a root with the declarations the encoder writes on an invoice,
+// so that extensions can be encoded and decoded again in place.
 type document struct {
 	XMLName    xml.Name        `xml:"Invoice"`
 	UBL        string          `xml:"xmlns,attr"`
@@ -166,34 +144,25 @@ func assertExtensionPrefixes(t *testing.T, data string) {
 	}
 }
 
-// newExtension makes an extension with the URI, holding the value, as a
-// converter does.
-func newExtension(t *testing.T, uri string, value any) *ubl.Extension {
-	t.Helper()
-	return ubl.NewExtension(uri, value)
-}
-
 func TestNewExtension(t *testing.T) {
-	t.Run("value", func(t *testing.T) {
-		v := &testData{Namespace: testNamespace, Code: "A1"}
-		ext := ubl.NewExtension(testURI, v)
+	t.Run("with a URI", func(t *testing.T) {
+		d := &testData{Code: "A1"}
+		ext := ubl.NewExtension(testURI, d)
 		require.NotNil(t, ext.ExtensionURI)
 		assert.Equal(t, testURI, *ext.ExtensionURI)
-		assert.Equal(t, &ubl.ExtensionContent{Value: v}, ext.ExtensionContent)
+		require.NotNil(t, ext.ExtensionContent)
+		assert.Same(t, d, ext.ExtensionContent.Value)
 	})
-	t.Run("no uri", func(t *testing.T) {
-		assert.Nil(t, ubl.NewExtension("", &testData{}).ExtensionURI)
-	})
-	t.Run("value that cannot be written", func(t *testing.T) {
-		_, err := xml.Marshal(ubl.NewExtension("", make(chan int)))
-		assert.Error(t, err)
+	t.Run("without a URI", func(t *testing.T) {
+		ext := ubl.NewExtension("", &testData{})
+		assert.Nil(t, ext.ExtensionURI)
 	})
 }
 
 func TestAddExtension(t *testing.T) {
 	t.Run("initializes nil Extensions", func(t *testing.T) {
 		inv := &ubl.Invoice{}
-		ext := newExtension(t, testURI, &testData{})
+		ext := ubl.NewExtension(testURI, &testData{})
 		inv.AddExtension(ext)
 
 		require.NotNil(t, inv.Extensions)
@@ -206,7 +175,7 @@ func TestAddExtension(t *testing.T) {
 		inv := &ubl.Invoice{
 			Extensions: &ubl.Extensions{Extension: []ubl.Extension{{ExtensionURI: &uri}}},
 		}
-		inv.AddExtension(newExtension(t, testURI, &testData{}))
+		inv.AddExtension(ubl.NewExtension(testURI, &testData{}))
 
 		require.Len(t, inv.Extensions.Extension, 2)
 		assert.Equal(t, "urn:existing", *inv.Extensions.Extension[0].ExtensionURI)
@@ -215,7 +184,7 @@ func TestAddExtension(t *testing.T) {
 
 	t.Run("stores a copy of the extension", func(t *testing.T) {
 		inv := &ubl.Invoice{}
-		ext := newExtension(t, testURI, &testData{})
+		ext := ubl.NewExtension(testURI, &testData{})
 		inv.AddExtension(ext)
 		ext.ExtensionURI = nil
 
@@ -259,7 +228,7 @@ func signatureValue() *documentSignatures {
 
 func TestSignatureExtensionXML(t *testing.T) {
 	inv := new(ubl.Invoice)
-	inv.AddExtension(newExtension(t, ubl.SignatureMethod, signatureValue()))
+	inv.AddExtension(ubl.NewExtension(ubl.SignatureMethod, signatureValue()))
 	out, err := xml.Marshal(inv.Extensions)
 	require.NoError(t, err)
 	assert.Equal(t, signatureXML, string(out))
@@ -269,21 +238,6 @@ func TestSignatureExtensionXML(t *testing.T) {
 // the ones of the root.
 const signatureDeclarations = `xmlns:sig="` + ubl.NamespaceSIG + `" xmlns:sac="` + ubl.NamespaceSAC +
 	`" xmlns:sbc="` + ubl.NamespaceSBC + `" xmlns:ds="` + xmldsig.NamespaceDSig + `"`
-
-// signatureScope is what Namespaces holds for signatureContent in invoiceXML,
-// wherever signatureDeclarations are made.
-var signatureScope = with(map[string]string{
-	"sig": ubl.NamespaceSIG,
-	"sac": ubl.NamespaceSAC,
-	"sbc": ubl.NamespaceSBC,
-	"ds":  xmldsig.NamespaceDSig,
-})
-
-// signatureScopeDeclarations is signatureScope as encoding writes it on
-// ext:ExtensionContent, sorted by prefix.
-const signatureScopeDeclarations = `xmlns="` + ubl.NamespaceUBLInvoice + `" xmlns:cac="` + ubl.NamespaceCAC +
-	`" xmlns:cbc="` + ubl.NamespaceCBC + `" xmlns:ds="` + xmldsig.NamespaceDSig + `" xmlns:ext="` + ubl.NamespaceEXT +
-	`" xmlns:sac="` + ubl.NamespaceSAC + `" xmlns:sbc="` + ubl.NamespaceSBC + `" xmlns:sig="` + ubl.NamespaceSIG + `"`
 
 // signatureContent returns signature content with two information blocks. It
 // uses cbc from the root, and ext inside a text value.
@@ -305,51 +259,48 @@ func signatureContent(attrs string) string {
 }
 
 // signaturePlacements lists where a document may declare the prefixes of its
-// signature content, with the Namespaces it is decoded with and how encoding
-// declares them. Declarations made inside the content are part of its bytes,
-// not of its Namespaces.
+// signature content, with the start tag the content element is written with.
 var signaturePlacements = []struct {
-	name         string
-	content      string
-	attrs        []string
-	namespaces   map[string]string
-	declarations string
+	name    string
+	content string
+	attrs   []string
+	start   string
 }{
 	{
-		name:         "on the content",
-		content:      signatureContent(signatureDeclarations),
-		namespaces:   rootNamespaces,
-		declarations: rootDeclarations,
+		name:    "on the content",
+		content: signatureContent(signatureDeclarations),
+		start:   `<ext:ExtensionContent>`,
 	},
 	{
-		name:         "on the root",
-		content:      signatureContent(""),
-		attrs:        []string{signatureDeclarations},
-		namespaces:   signatureScope,
-		declarations: signatureScopeDeclarations,
+		name:    "on the root",
+		content: signatureContent(""),
+		attrs:   []string{signatureDeclarations},
+		start:   sortedSignatureStart,
 	},
 	{
-		name:         "on ext:UBLExtensions",
-		content:      signatureContent(""),
-		attrs:        []string{"", signatureDeclarations},
-		namespaces:   signatureScope,
-		declarations: signatureScopeDeclarations,
+		name:    "on ext:UBLExtensions",
+		content: signatureContent(""),
+		attrs:   []string{"", signatureDeclarations},
+		start:   sortedSignatureStart,
 	},
 	{
-		name:         "on ext:UBLExtension",
-		content:      signatureContent(""),
-		attrs:        []string{"", "", signatureDeclarations},
-		namespaces:   signatureScope,
-		declarations: signatureScopeDeclarations,
+		name:    "on ext:UBLExtension",
+		content: signatureContent(""),
+		attrs:   []string{"", "", signatureDeclarations},
+		start:   sortedSignatureStart,
 	},
 	{
-		name:         "on ext:ExtensionContent",
-		content:      signatureContent(""),
-		attrs:        []string{"", "", "", signatureDeclarations},
-		namespaces:   signatureScope,
-		declarations: signatureScopeDeclarations,
+		name:    "on ext:ExtensionContent",
+		content: signatureContent(""),
+		attrs:   []string{"", "", "", signatureDeclarations},
+		start:   sortedSignatureStart,
 	},
 }
+
+// sortedSignatureStart is the content element with the signature
+// declarations, which are written sorted by prefix.
+const sortedSignatureStart = `<ext:ExtensionContent xmlns:ds="` + xmldsig.NamespaceDSig + `" xmlns:sac="` + ubl.NamespaceSAC +
+	`" xmlns:sbc="` + ubl.NamespaceSBC + `" xmlns:sig="` + ubl.NamespaceSIG + `">`
 
 func assertSignature(t *testing.T, ec *ubl.ExtensionContent) {
 	t.Helper()
@@ -366,27 +317,26 @@ func assertSignature(t *testing.T, ec *ubl.ExtensionContent) {
 	assert.Equal(t, "second", sigs.SignatureInformation[1].ID)
 }
 
-func TestExtensionContentDecodeSignature(t *testing.T) {
+func TestDecodeExtensionSignature(t *testing.T) {
 	for _, p := range signaturePlacements {
 		t.Run("prefixes declared "+p.name, func(t *testing.T) {
 			inv := decodeInvoice(t, invoiceXML(p.content, p.attrs...))
-			ec := extensionAt(t, inv, 0).ExtensionContent
-			assert.Equal(t, p.content, string(ec.XML), "source bytes")
-			assert.Equal(t, p.namespaces, ec.Namespaces)
-			assertSignature(t, ec)
+			ext := extensionAt(t, inv, 0)
+			require.NotNil(t, ext)
+			assert.Equal(t, p.content, string(ext.ExtensionContent.Inner), "source bytes")
+			assertSignature(t, ext.ExtensionContent)
 		})
 	}
 
 	t.Run("another prefix for a root namespace", func(t *testing.T) {
 		content := strings.ReplaceAll(signatureContent(signatureDeclarations), "cbc:", "b:")
 		inv := decodeInvoice(t, invoiceXML(content, `xmlns:b="`+ubl.NamespaceCBC+`"`))
-		ec := extensionAt(t, inv, 0).ExtensionContent
-		assert.Equal(t, ubl.NamespaceCBC, ec.Namespaces["b"])
-		assertSignature(t, ec)
+		ext := extensionAt(t, inv, 0)
+		assertSignature(t, ext.ExtensionContent)
 
 		out := encodeExtensions(t, inv.Extensions, false)
+		assert.Contains(t, out, `<ext:ExtensionContent xmlns:b="`+ubl.NamespaceCBC+`">`+content+`</ext:ExtensionContent>`)
 		assertExtensionPrefixes(t, out)
-		assertSignature(t, extensionAt(t, decodeInvoice(t, out), 0).ExtensionContent)
 	})
 }
 
@@ -401,15 +351,14 @@ func TestExtensionContentRoundTrip(t *testing.T) {
 				inv := decodeInvoice(t, invoiceXML(p.content, p.attrs...))
 
 				out := encodeExtensions(t, inv.Extensions, indent)
-				assert.Contains(t, out, `<ext:ExtensionContent `+p.declarations+`>`+p.content+`</ext:ExtensionContent>`,
-					"source bytes, on an element that declares their scope")
+				assert.Contains(t, out, p.start+p.content+`</ext:ExtensionContent>`, "source bytes are written back")
 				assertExtensionPrefixes(t, out)
 
 				again := decodeInvoice(t, out)
-				ec := extensionAt(t, again, 0).ExtensionContent
-				assert.Equal(t, p.content, string(ec.XML))
-				assert.Equal(t, p.namespaces, ec.Namespaces)
-				assertSignature(t, ec)
+				ext := extensionAt(t, again, 0)
+				require.NotNil(t, ext)
+				assert.Equal(t, p.content, string(ext.ExtensionContent.Inner))
+				assertSignature(t, ext.ExtensionContent)
 				assert.Equal(t, out, encodeExtensions(t, again.Extensions, indent), "stable after one round")
 			})
 		}
@@ -435,21 +384,21 @@ func TestExtensionContentSourceBytes(t *testing.T) {
 	}
 	for name, content := range tests {
 		for _, indent := range []bool{false, true} {
-			name := name
 			if indent {
 				name += ", indented"
 			}
 			t.Run(name, func(t *testing.T) {
 				inv := decodeInvoice(t, invoiceXML(content))
-				ec := extensionAt(t, inv, 0).ExtensionContent
-				assert.Equal(t, content, string(ec.XML))
-				assert.Equal(t, rootNamespaces, ec.Namespaces)
+				ext := extensionAt(t, inv, 0)
+				require.NotNil(t, ext)
+				assert.Equal(t, content, string(ext.ExtensionContent.Inner))
+				assert.Nil(t, ext.ExtensionContent.Value)
 
 				out := encodeExtensions(t, inv.Extensions, indent)
-				assert.Contains(t, out, `<ext:ExtensionContent `+rootDeclarations+`>`+content+`</ext:ExtensionContent>`)
+				assert.Contains(t, out, `<ext:ExtensionContent>`+content+`</ext:ExtensionContent>`)
 
 				again := decodeInvoice(t, out)
-				assert.Equal(t, content, string(extensionAt(t, again, 0).ExtensionContent.XML))
+				assert.Equal(t, content, string(extensionAt(t, again, 0).ExtensionContent.Inner))
 				assert.Equal(t, out, encodeExtensions(t, again.Extensions, indent))
 			})
 		}
@@ -460,10 +409,10 @@ func TestExtensionContentSourceBytes(t *testing.T) {
 		inv := decodeInvoice(t, data)
 		ec := extensionAt(t, inv, 0).ExtensionContent
 		require.NotNil(t, ec)
-		assert.Empty(t, ec.XML)
+		assert.Empty(t, ec.Inner)
 	})
 
-	t.Run("each extension keeps its own scope", func(t *testing.T) {
+	t.Run("each extension keeps its own content and scope", func(t *testing.T) {
 		data := `<Invoice xmlns="` + ubl.NamespaceUBLInvoice + `" xmlns:cbc="` + ubl.NamespaceCBC + `" xmlns:ext="` + ubl.NamespaceEXT + `">` +
 			`<cbc:ID>INV-1</cbc:ID>` +
 			`<ext:UBLExtensions>` +
@@ -476,88 +425,93 @@ func TestExtensionContentSourceBytes(t *testing.T) {
 		require.Len(t, inv.Extensions.Extension, 3)
 		assert.Nil(t, inv.Extensions.Extension[1].ExtensionContent)
 
-		for i, ns := range map[int]string{0: "urn:example:first", 2: "urn:example:third"} {
-			ec := extensionAt(t, inv, i).ExtensionContent
-			assert.Equal(t, ns, ec.Namespaces["ex"])
-			d, err := ubl.DecodeExtension[testData](ec, map[string]string{"ex": ns})
-			require.NoError(t, err)
-			assert.Equal(t, ns, d.XMLName.Space)
-		}
+		first, err := ubl.DecodeExtension[testData](extensionAt(t, inv, 0).ExtensionContent, map[string]string{"ex": "urn:example:first"})
+		require.NoError(t, err)
+		assert.Equal(t, "urn:example:first", first.XMLName.Space)
+		third, err := ubl.DecodeExtension[testData](extensionAt(t, inv, 2).ExtensionContent, map[string]string{"ex": "urn:example:third"})
+		require.NoError(t, err)
+		assert.Equal(t, "urn:example:third", third.XMLName.Space)
 
 		out := encodeExtensions(t, inv.Extensions, false)
-		for _, ns := range []string{"urn:example:first", "urn:example:third"} {
-			assert.Contains(t, out, `xmlns:ex="`+ns+`" xmlns:ext="`+ubl.NamespaceEXT+`"><ex:Data/></ext:ExtensionContent>`)
-		}
+		assert.Contains(t, out, `<ext:ExtensionContent xmlns:ex="urn:example:first"><ex:Data/></ext:ExtensionContent>`)
+		assert.Contains(t, out, `<ext:ExtensionContent xmlns:ex="urn:example:third"><ex:Data/></ext:ExtensionContent>`)
+	})
+
+	t.Run("root prefix declared below the root", func(t *testing.T) {
+		// a root that does not declare xsi is not written with it
+		xsi := `xmlns:xsi="` + ubl.NamespaceXSI + `"`
+		content := `<a:x xmlns:a="urn:example:a" xsi:type="a:T"/>`
+		inv := decodeInvoice(t, invoiceXML(content, "", "", xsi))
+		out := encodeExtensions(t, inv.Extensions, false)
+		assert.Contains(t, out, `<ext:ExtensionContent `+xsi+`>`+content+`</ext:ExtensionContent>`)
+		assertExtensionPrefixes(t, out)
 	})
 
 	t.Run("root with a prefix", func(t *testing.T) {
-		// the content is in no namespace, and the root it is written under
-		// has a default one
+		// the content is in no namespace, and the encoder writes a root with
+		// a default one
 		data := `<ubl:Invoice xmlns:ubl="` + ubl.NamespaceUBLInvoice + `" xmlns:cbc="` + ubl.NamespaceCBC + `" xmlns:ext="` + ubl.NamespaceEXT + `">` +
 			`<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent><Custom/></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions>` +
 			`<cbc:ID>INV-1</cbc:ID></ubl:Invoice>`
 		inv := decodeInvoice(t, data)
-		ec := extensionAt(t, inv, 0).ExtensionContent
-		assert.Equal(t, "", ec.Namespaces[""])
-
 		out := encodeExtensions(t, inv.Extensions, false)
-		assert.Contains(t, out, `<ext:ExtensionContent xmlns="" xmlns:cbc="`+ubl.NamespaceCBC+`" xmlns:ext="`+ubl.NamespaceEXT+
-			`" xmlns:ubl="`+ubl.NamespaceUBLInvoice+`"><Custom/></ext:ExtensionContent>`)
-		type custom struct {
-			XMLName xml.Name `xml:"Custom"`
-		}
-		c, err := ubl.DecodeExtension[custom](extensionAt(t, decodeInvoice(t, out), 0).ExtensionContent, nil)
-		require.NoError(t, err)
-		assert.Equal(t, xml.Name{Local: "Custom"}, c.XMLName)
-	})
+		assert.Contains(t, out, `<ext:ExtensionContent xmlns="" xmlns:ubl="`+ubl.NamespaceUBLInvoice+`"><Custom/></ext:ExtensionContent>`)
 
-	t.Run("standard prefix bound to another namespace", func(t *testing.T) {
-		inv := decodeInvoice(t, invoiceXML(`<cbc:x/>`, "", "", `xmlns:cbc="urn:example:not-cbc"`))
-		ec := extensionAt(t, inv, 0).ExtensionContent
-		assert.Equal(t, `<cbc:x/>`, string(ec.XML))
-		assert.Equal(t, "urn:example:not-cbc", ec.Namespaces["cbc"])
-
-		again := decodeInvoice(t, encodeExtensions(t, inv.Extensions, false))
-		assert.Equal(t, "urn:example:not-cbc", extensionAt(t, again, 0).ExtensionContent.Namespaces["cbc"])
+		again := decodeInvoice(t, out)
+		assert.Equal(t, out, encodeExtensions(t, again.Extensions, false))
 	})
 
 	t.Run("malformed content", func(t *testing.T) {
 		_, err := ubl.Decode([]byte(invoiceXML(`<a></b>`)))
 		assert.Error(t, err)
 	})
+
+	t.Run("decoding again replaces the content", func(t *testing.T) {
+		ec := new(ubl.ExtensionContent)
+		require.NoError(t, xml.Unmarshal([]byte(`<ExtensionContent xmlns:ex="`+testNamespace+`"><ex:Data/></ExtensionContent>`), ec))
+		assert.Equal(t, `<ex:Data/>`, string(ec.Inner))
+		assert.Equal(t, map[string]string{"ex": testNamespace}, ec.Namespaces)
+
+		ec.Value = &testData{}
+		require.NoError(t, xml.Unmarshal([]byte(`<ExtensionContent/>`), ec))
+		assert.Empty(t, ec.Inner)
+		assert.Empty(t, ec.Namespaces)
+		assert.Nil(t, ec.Value)
+	})
 }
 
 func TestExtensionContentXML(t *testing.T) {
 	t.Run("value", func(t *testing.T) {
-		ext := newExtension(t, testURI, &testData{Namespace: testNamespace, Code: "A1"})
+		ext := ubl.NewExtension(testURI, &testData{Namespace: testNamespace, Code: "A1"})
 		out, err := xml.Marshal(ext)
 		require.NoError(t, err)
 		assert.Equal(t, `<Extension><ext:ExtensionURI>`+testURI+`</ext:ExtensionURI>`+
 			`<ext:ExtensionContent><ex:Data xmlns:ex="`+testNamespace+`"><ex:Code>A1</ex:Code></ex:Data></ext:ExtensionContent></Extension>`, string(out))
 	})
 
-	t.Run("value, indented with the document", func(t *testing.T) {
-		inv := new(ubl.Invoice)
-		inv.AddExtension(newExtension(t, testURI, &testData{Namespace: testNamespace, Code: "A1"}))
-		out := encodeExtensions(t, inv.Extensions, true)
-		assert.Contains(t, out, "<ext:ExtensionContent>\n        <ex:Data xmlns:ex=\""+testNamespace+"\">\n          <ex:Code>A1</ex:Code>\n        </ex:Data>\n      </ext:ExtensionContent>")
+	t.Run("value is written instead of the source bytes", func(t *testing.T) {
+		inv := decodeInvoice(t, invoiceXML(`<ex:Data xmlns:ex="`+testNamespace+`"><ex:Code>old</ex:Code></ex:Data>`))
+		ec := extensionAt(t, inv, 0).ExtensionContent
+		ec.Value = &testData{Namespace: testNamespace, Code: "new"}
+
+		out := encodeExtensions(t, inv.Extensions, false)
+		assert.Contains(t, out, `<ex:Code>new</ex:Code>`)
+		assert.NotContains(t, out, `old`)
 	})
 
-	t.Run("value written instead of the bytes", func(t *testing.T) {
-		ec := &ubl.ExtensionContent{Value: &testData{Namespace: testNamespace, Code: "A1"}, XML: []byte(`<old/>`)}
-		out, err := xml.Marshal(ec)
-		require.NoError(t, err)
-		assert.Equal(t, `<ExtensionContent><ex:Data xmlns:ex="`+testNamespace+`"><ex:Code>A1</ex:Code></ex:Data></ExtensionContent>`, string(out))
-	})
-
-	t.Run("bytes and namespaces set by hand", func(t *testing.T) {
+	t.Run("source bytes set by hand", func(t *testing.T) {
 		ec := &ubl.ExtensionContent{
-			XML:        []byte(`<ex:Data><ex:Code>A1</ex:Code></ex:Data>`),
-			Namespaces: map[string]string{"ex": testNamespace, "": ""},
+			Inner:      []byte(`<ex:Data><ex:Code>A1</ex:Code></ex:Data>`),
+			Namespaces: map[string]string{"ex": testNamespace, "": "urn:example:default"},
 		}
 		out, err := xml.Marshal(ec)
 		require.NoError(t, err)
-		assert.Equal(t, `<ExtensionContent xmlns="" xmlns:ex="`+testNamespace+`">`+string(ec.XML)+`</ExtensionContent>`, string(out))
+		assert.Equal(t, `<ExtensionContent xmlns="urn:example:default" xmlns:ex="`+testNamespace+`"><ex:Data><ex:Code>A1</ex:Code></ex:Data></ExtensionContent>`, string(out))
+	})
+
+	t.Run("value that cannot be written", func(t *testing.T) {
+		_, err := xml.Marshal(ubl.NewExtension(testURI, make(chan int)))
+		assert.Error(t, err)
 	})
 }
 
@@ -575,87 +529,38 @@ func TestDecodeExtension(t *testing.T) {
 		}
 	})
 
-	t.Run("prefixes left to the type's namespaces", func(t *testing.T) {
-		// content made from a value relies on the root for cbc
-		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data><ex:Code>A1</ex:Code><cbc:Note>n</cbc:Note></ex:Data>`)}
-		d, err := ubl.DecodeExtension[testData](ec, testNamespaces)
-		require.NoError(t, err)
-		assert.Equal(t, "A1", d.Code)
-		assert.Equal(t, "n", d.Note)
-	})
-
-	t.Run("namespaces of the content win over the type's", func(t *testing.T) {
+	t.Run("source bytes set by hand", func(t *testing.T) {
 		ec := &ubl.ExtensionContent{
-			XML:        []byte(`<ex:Data><ex:Code>A1</ex:Code></ex:Data>`),
-			Namespaces: map[string]string{"ex": "urn:example:other"},
-		}
-		d, err := ubl.DecodeExtension[testData](ec, testNamespaces)
-		require.NoError(t, err)
-		assert.Equal(t, "urn:example:other", d.XMLName.Space)
-		assert.Empty(t, d.Code, "ex:Code is in another namespace than the type's")
-	})
-
-	t.Run("a declaration in the bytes wins over both", func(t *testing.T) {
-		ec := &ubl.ExtensionContent{
-			XML:        []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code></ex:Data>`),
-			Namespaces: map[string]string{"ex": "urn:example:other"},
+			Inner:      []byte(`<ex:Data><ex:Code>A1</ex:Code><cbc:Note>n</cbc:Note></ex:Data>`),
+			Namespaces: map[string]string{"ex": testNamespace},
 		}
 		d, err := ubl.DecodeExtension[testData](ec, testNamespaces)
 		require.NoError(t, err)
 		assert.Equal(t, "A1", d.Code)
+		assert.Equal(t, "n", d.Note, "cbc is a prefix of the root")
 	})
 
-	t.Run("prefix of the content that is not the type's", func(t *testing.T) {
-		// the content uses t for the namespace the type writes as ex
-		inv := decodeInvoice(t, invoiceXML(`<t:Data><t:Code>A1</t:Code></t:Data>`, `xmlns:t="`+testNamespace+`"`))
-		d, err := ubl.DecodeExtension[testData](extensionAt(t, inv, 0).ExtensionContent, testNamespaces)
-		require.NoError(t, err)
-		assert.Equal(t, "A1", d.Code)
-	})
-
-	t.Run("malformed bytes", func(t *testing.T) {
-		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data>`)}
+	t.Run("malformed source bytes", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{Inner: []byte(`<ex:Data>`)}
 		_, err := ubl.DecodeExtension[testData](ec, testNamespaces)
 		require.Error(t, err)
 		assert.NotErrorIs(t, err, ubl.ErrNoExtensionContent)
 	})
 
 	t.Run("value", func(t *testing.T) {
-		ext := newExtension(t, testURI, &testData{Namespace: testNamespace, Code: "A1", Note: "n"})
+		v := &testData{Namespace: testNamespace, Code: "A1", Note: "n"}
+		ext := ubl.NewExtension(testURI, v)
 		d, err := ubl.DecodeExtension[testData](ext.ExtensionContent, testNamespaces)
 		require.NoError(t, err)
+		assert.NotSame(t, v, d)
 		assert.Equal(t, "A1", d.Code)
 		assert.Equal(t, "n", d.Note)
 	})
-}
 
-// hrInvoice declares the prefixes of its extensions on the root, as the
-// Croatian samples do.
-const hrInvoice = `<Invoice xmlns="` + ubl.NamespaceUBLInvoice + `" xmlns:cac="` + ubl.NamespaceCAC + `" xmlns:cbc="` + ubl.NamespaceCBC +
-	`" xmlns:ext="` + ubl.NamespaceEXT + `" xmlns:sig="` + ubl.NamespaceSIG + `" xmlns:sac="` + ubl.NamespaceSAC +
-	`" xmlns:hrextac="urn:example:hr">` +
-	`<ext:UBLExtensions>` +
-	`<ext:UBLExtension><ext:ExtensionContent><hrextac:HRFISK20Data><hrextac:Flag>x</hrextac:Flag><cbc:Note>n</cbc:Note></hrextac:HRFISK20Data></ext:ExtensionContent></ext:UBLExtension>` +
-	`<ext:UBLExtension><ext:ExtensionContent><sig:UBLDocumentSignatures><sac:SignatureInformation/></sig:UBLDocumentSignatures></ext:ExtensionContent></ext:UBLExtension>` +
-	`</ext:UBLExtensions><cbc:ID>INV-1</cbc:ID></Invoice>`
-
-func TestExtensionContentLoop(t *testing.T) {
-	inv := decodeInvoice(t, hrInvoice)
-	scope := with(map[string]string{"sig": ubl.NamespaceSIG, "sac": ubl.NamespaceSAC, "hrextac": "urn:example:hr"})
-	hr := extensionAt(t, inv, 0).ExtensionContent
-	assert.Equal(t, `<hrextac:HRFISK20Data><hrextac:Flag>x</hrextac:Flag><cbc:Note>n</cbc:Note></hrextac:HRFISK20Data>`, string(hr.XML))
-	assert.Equal(t, scope, hr.Namespaces)
-	sig := extensionAt(t, inv, 1).ExtensionContent
-	assert.Equal(t, `<sig:UBLDocumentSignatures><sac:SignatureInformation/></sig:UBLDocumentSignatures>`, string(sig.XML))
-	assert.Equal(t, scope, sig.Namespaces)
-
-	first := encodeExtensions(t, inv.Extensions, false)
-	assertExtensionPrefixes(t, first)
-	doc := first
-	for round := 2; round <= 4; round++ {
-		again := decodeInvoice(t, doc)
-		assert.Equal(t, inv.Extensions, again.Extensions, "round %d reads the same", round)
-		doc = encodeExtensions(t, again.Extensions, false)
-		assert.Equal(t, first, doc, "round %d writes the same", round)
-	}
+	t.Run("value that cannot be written", func(t *testing.T) {
+		ext := ubl.NewExtension(testURI, make(chan int))
+		_, err := ubl.DecodeExtension[testData](ext.ExtensionContent, testNamespaces)
+		require.Error(t, err)
+		assert.NotErrorIs(t, err, ubl.ErrNoExtensionContent)
+	})
 }
