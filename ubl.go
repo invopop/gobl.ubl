@@ -97,16 +97,11 @@ func Decode(data []byte) (Document, error) {
 	}
 }
 
-// decode reads the invoice from data, whose root is in the ns namespace, and
-// records the namespace declarations its extension content depends on.
+// decode reads the invoice from data, whose root is in the ns namespace.
 func (ui *Invoice) decode(data []byte, ns string) error {
 	namespaces := maps.Clone(rootNamespaces)
 	namespaces[""] = ns
-	if err := xmlctx.Unmarshal(data, ui, xmlctx.WithNamespaces(namespaces)); err != nil {
-		return err
-	}
-	ui.setExtensionScopes(data)
-	return nil
+	return xmlctx.Unmarshal(data, ui, xmlctx.WithNamespaces(namespaces))
 }
 
 // Import converts the UBL document into a GOBL envelope. The format is
