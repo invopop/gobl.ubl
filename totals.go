@@ -192,16 +192,12 @@ func (ui *Invoice) goblAddTaxNotes(inv *bill.Invoice) {
 	for _, tt := range ui.TaxTotal {
 		for _, st := range tt.TaxSubtotal {
 			tc := st.TaxCategory
-			if tc.TaxExemptionReason == nil || tc.ID == nil || tc.TaxScheme == nil {
-				continue
-			}
-			text := cleanString(*tc.TaxExemptionReason)
-			if text == "" {
+			if tc.TaxExemptionReason == nil || *tc.TaxExemptionReason == "" || tc.ID == nil || tc.TaxScheme == nil {
 				continue
 			}
 			note := &tax.Note{
 				Category: cbc.Code(tc.TaxScheme.ID.Value),
-				Text:     text,
+				Text:     cleanString(*tc.TaxExemptionReason),
 				Ext:      tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: cbc.Code(tc.ID.Value)}),
 			}
 			inv.Tax = inv.Tax.MergeNotes(note)
