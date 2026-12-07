@@ -195,9 +195,13 @@ func (ui *Invoice) goblAddTaxNotes(inv *bill.Invoice) {
 			if tc.TaxExemptionReason == nil || tc.ID == nil || tc.TaxScheme == nil {
 				continue
 			}
+			text := cleanString(*tc.TaxExemptionReason)
+			if text == "" {
+				continue
+			}
 			note := &tax.Note{
 				Category: cbc.Code(tc.TaxScheme.ID.Value),
-				Text:     cleanString(*tc.TaxExemptionReason),
+				Text:     text,
 				Ext:      tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: cbc.Code(tc.ID.Value)}),
 			}
 			inv.Tax = inv.Tax.MergeNotes(note)
