@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"maps"
 
 	"github.com/invopop/gobl"
 	"github.com/invopop/gobl/bill"
@@ -75,16 +76,7 @@ func Decode(data []byte) (Document, error) {
 	switch ns {
 	case NamespaceUBLInvoice, NamespaceUBLCreditNote:
 		in := new(Invoice)
-		if err := xmlctx.Unmarshal(data, in, xmlctx.WithNamespaces(map[string]string{
-			"":     ns,
-			"cbc":  NamespaceCBC,
-			"cac":  NamespaceCAC,
-			"qdt":  NamespaceQDT,
-			"udt":  NamespaceUDT,
-			"ccts": NamespaceCCTS,
-			"xsi":  NamespaceXSI,
-			"ext":  NamespaceEXT,
-		})); err != nil {
+		if err := in.decode(data, ns); err != nil {
 			return nil, err
 		}
 		return in, nil
@@ -103,6 +95,18 @@ func Decode(data []byte) (Document, error) {
 	default:
 		return nil, ErrUnknownDocumentType
 	}
+}
+
+// decode reads the invoice from data, whose root is in the ns namespace, and
+// records the namespace declarations its extension content depends on.
+func (ui *Invoice) decode(data []byte, ns string) error {
+	namespaces := maps.Clone(rootNamespaces)
+	namespaces[""] = ns
+	if err := xmlctx.Unmarshal(data, ui, xmlctx.WithNamespaces(namespaces)); err != nil {
+		return err
+	}
+	ui.setExtensionScopes(data)
+	return nil
 }
 
 // Import converts the UBL document into a GOBL envelope. The format is
