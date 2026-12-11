@@ -1,10 +1,12 @@
 package ubl_test
 
 import (
+	"strings"
 	"testing"
 
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
@@ -163,5 +165,60 @@ func TestConvertInvoiceUnregisteredRegime(t *testing.T) {
 		require.NotNil(t, out)
 		// With an unknown regime currency, no tax-accounting currency is emitted.
 		assert.Empty(t, out.TaxCurrencyCode)
+	})
+}
+
+func TestTaxPointDatePosition(t *testing.T) {
+	vd := cal.MakeDate(2024, 2, 10)
+
+	t.Run("credit note: before type code", func(t *testing.T) {
+		env := loadTestEnvelope(t, "credit-note.json")
+		inv, ok := env.Extract().(*bill.Invoice)
+		require.True(t, ok)
+		inv.ValueDate = &vd
+
+		out, err := ubl.ExportInvoice(env)
+		require.NoError(t, err)
+		assert.Equal(t, "2024-02-10", out.TaxPointDate)
+
+		data, err := ubl.Encode(out)
+		require.NoError(t, err)
+		xml := string(data)
+
+		// UBL-CreditNote-2.1.xsd: IssueDate, IssueTime, TaxPointDate, CreditNoteTypeCode, Note
+		assert.Equal(t, 1, strings.Count(xml, "<cbc:TaxPointDate>"))
+		assert.NotContains(t, xml, "CreditNoteTaxPointDate")
+		tpd := strings.Index(xml, "<cbc:TaxPointDate>2024-02-10</cbc:TaxPointDate>")
+		require.Positive(t, tpd)
+		assert.Less(t, strings.Index(xml, "<cbc:IssueDate>"), tpd)
+		assert.Less(t, tpd, strings.Index(xml, "<cbc:CreditNoteTypeCode>"))
+
+		// and it still parses back
+		parsed, err := ubl.Decode(data)
+		require.NoError(t, err)
+		pin, ok := parsed.(*ubl.Invoice)
+		require.True(t, ok)
+		assert.Equal(t, "2024-02-10", pin.TaxPointDate)
+	})
+
+	t.Run("invoice: after notes", func(t *testing.T) {
+		env := loadTestEnvelope(t, "invoice-complete.json")
+		inv, ok := env.Extract().(*bill.Invoice)
+		require.True(t, ok)
+		inv.ValueDate = &vd
+
+		out, err := ubl.ExportInvoice(env)
+		require.NoError(t, err)
+
+		data, err := ubl.Encode(out)
+		require.NoError(t, err)
+		xml := string(data)
+
+		// UBL-Invoice-2.1.xsd: InvoiceTypeCode, Note, TaxPointDate, DocumentCurrencyCode
+		assert.Equal(t, 1, strings.Count(xml, "<cbc:TaxPointDate>"))
+		tpd := strings.Index(xml, "<cbc:TaxPointDate>2024-02-10</cbc:TaxPointDate>")
+		require.Positive(t, tpd)
+		assert.Less(t, strings.Index(xml, "<cbc:InvoiceTypeCode>"), tpd)
+		assert.Less(t, tpd, strings.Index(xml, "<cbc:DocumentCurrencyCode>"))
 	})
 }

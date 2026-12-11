@@ -49,6 +49,12 @@ type Invoice struct {
 	IssueTime          string      `xml:"cbc:IssueTime,omitempty"`
 	DueDate            string      `xml:"cbc:DueDate,omitempty"`
 
+	// CreditNoteTaxPointDate is set automatically from TaxPointDate when
+	// marshalling a credit note, do not use directly. The UBL CreditNote schema
+	// expects cbc:TaxPointDate before cbc:CreditNoteTypeCode, while the Invoice
+	// schema expects it after cbc:Note.
+	CreditNoteTaxPointDate creditNoteTaxPointDate `xml:"cbc:CreditNoteTaxPointDate,omitempty"`
+
 	InvoiceTypeCode    *IDType `xml:"cbc:InvoiceTypeCode,omitempty"`
 	CreditNoteTypeCode *IDType `xml:"cbc:CreditNoteTypeCode,omitempty"`
 
@@ -95,6 +101,38 @@ type Invoice struct {
 	LegalMonetaryTotal             MonetaryTotal       `xml:"cac:LegalMonetaryTotal"`
 	InvoiceLines                   []InvoiceLine       `xml:"cac:InvoiceLine,omitempty"`
 	CreditNoteLines                []InvoiceLine       `xml:"cac:CreditNoteLine,omitempty"`
+}
+
+// rootCreditNote is the name of the root element of a UBL credit note.
+const rootCreditNote = "CreditNote"
+
+// creditNoteTaxPointDate is a date that is always marshalled as a
+// cbc:TaxPointDate element, regardless of the name of the field holding it.
+type creditNoteTaxPointDate string
+
+// MarshalXML implements the xml.Marshaler interface.
+func (d creditNoteTaxPointDate) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	start.Name = xml.Name{Local: "cbc:TaxPointDate"}
+	return e.EncodeElement(string(d), start)
+}
+
+// MarshalXML implements the xml.Marshaler interface, ensuring the tax point
+// date is output in the position required by the document's schema.
+func (ui Invoice) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	type alias Invoice
+	a := alias(ui)
+	if a.XMLName.Local != "" {
+		start.Name = a.XMLName
+	}
+	if a.CreditNoteTypeCode != nil || a.XMLName.Local == rootCreditNote {
+		if a.TaxPointDate != "" {
+			a.CreditNoteTaxPointDate = creditNoteTaxPointDate(a.TaxPointDate)
+			a.TaxPointDate = ""
+		}
+	} else {
+		a.CreditNoteTaxPointDate = ""
+	}
+	return e.EncodeElement(a, start)
 }
 
 func ublInvoice(inv *bill.Invoice, o *options) (*Invoice, error) {
@@ -146,7 +184,7 @@ func ublInvoice(inv *bill.Invoice, o *options) (*Invoice, error) {
 	}
 
 	if inv.Type.In(bill.InvoiceTypeCreditNote) {
-		out.XMLName = xml.Name{Local: "CreditNote"}
+		out.XMLName = xml.Name{Local: rootCreditNote}
 		out.UBLNamespace = NamespaceUBLCreditNote
 		out.SchemaLocation = SchemaLocationCrediteNote
 		out.InvoiceTypeCode = nil
@@ -244,7 +282,7 @@ func ExportInvoice(env *gobl.Envelope, opts ...Option) (*Invoice, error) {
 // based on XML name instead of gobl's invoice type key
 func (ui *Invoice) getInvoiceTypeBasedOnXMLName() cbc.Key {
 	switch ui.XMLName.Local {
-	case "CreditNote":
+	case rootCreditNote:
 		return bill.InvoiceTypeCreditNote
 	default:
 		return bill.InvoiceTypeStandard
