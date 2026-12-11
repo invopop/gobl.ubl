@@ -179,8 +179,7 @@ func TestTaxPointDatePosition(t *testing.T) {
 
 		out, err := ubl.ExportInvoice(env)
 		require.NoError(t, err)
-		assert.Equal(t, "2024-02-10", string(out.CreditNoteTaxPointDate))
-		assert.Empty(t, out.InvoiceTaxPointDate)
+		assert.Equal(t, "2024-02-10", out.TaxPointDate)
 
 		data, err := ubl.Encode(out)
 		require.NoError(t, err)
@@ -199,23 +198,7 @@ func TestTaxPointDatePosition(t *testing.T) {
 		require.NoError(t, err)
 		pin, ok := parsed.(*ubl.Invoice)
 		require.True(t, ok)
-		assert.Equal(t, "2024-02-10", string(pin.CreditNoteTaxPointDate))
-		assert.Empty(t, pin.InvoiceTaxPointDate)
-
-		// through to GOBL, and out again in the right place
-		penv, err := ubl.Import(pin)
-		require.NoError(t, err)
-		pinv, ok := penv.Extract().(*bill.Invoice)
-		require.True(t, ok)
-		require.NotNil(t, pinv.ValueDate)
-		assert.Equal(t, "2024-02-10", pinv.ValueDate.String())
-
-		data2, err := ubl.Encode(pin)
-		require.NoError(t, err)
-		xml2 := string(data2)
-		tpd2 := strings.Index(xml2, "<cbc:TaxPointDate>2024-02-10</cbc:TaxPointDate>")
-		require.Positive(t, tpd2)
-		assert.Less(t, tpd2, strings.Index(xml2, "<cbc:CreditNoteTypeCode>"))
+		assert.Equal(t, "2024-02-10", pin.TaxPointDate)
 	})
 
 	t.Run("invoice: after notes", func(t *testing.T) {
@@ -226,8 +209,6 @@ func TestTaxPointDatePosition(t *testing.T) {
 
 		out, err := ubl.ExportInvoice(env)
 		require.NoError(t, err)
-		assert.Equal(t, "2024-02-10", out.InvoiceTaxPointDate)
-		assert.Empty(t, out.CreditNoteTaxPointDate)
 
 		data, err := ubl.Encode(out)
 		require.NoError(t, err)

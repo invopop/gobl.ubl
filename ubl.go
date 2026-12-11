@@ -87,7 +87,6 @@ func Decode(data []byte) (Document, error) {
 		})); err != nil {
 			return nil, err
 		}
-		in.normalizeTaxPointDate()
 		return in, nil
 
 	case NamespaceUBLApplicationResponse:
