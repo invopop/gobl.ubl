@@ -190,7 +190,7 @@ func TestParseInvoiceErrors(t *testing.T) {
 	tests := map[string]func(in *ubl.Invoice){
 		"issue date":     func(in *ubl.Invoice) { in.IssueDate = "bad" },
 		"issue time":     func(in *ubl.Invoice) { in.IssueTime = "bad" },
-		"tax point date": func(in *ubl.Invoice) { in.TaxPointDate = "bad" },
+		"tax point date": func(in *ubl.Invoice) { in.InvoiceTaxPointDate = "bad" },
 		"delivery start": func(in *ubl.Invoice) {
 			in.Delivery = []*ubl.Delivery{{ActualDeliveryDate: strPtr("bad"), LatestDeliveryDate: strPtr("2024-01-31")}}
 		},
