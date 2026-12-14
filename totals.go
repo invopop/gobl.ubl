@@ -13,9 +13,10 @@ import (
 
 // TaxTotal represents a tax total
 type TaxTotal struct {
-	TaxAmount      Amount        `xml:"cbc:TaxAmount"`
-	RoundingAmount *Amount       `xml:"cbc:RoundingAmount,omitempty"`
-	TaxSubtotal    []TaxSubtotal `xml:"cac:TaxSubtotal"`
+	TaxAmount            Amount        `xml:"cbc:TaxAmount"`
+	RoundingAmount       *Amount       `xml:"cbc:RoundingAmount,omitempty"`
+	TaxIncludedIndicator *bool         `xml:"cbc:TaxIncludedIndicator"` // not in EN 16931
+	TaxSubtotal          []TaxSubtotal `xml:"cac:TaxSubtotal"`
 }
 
 // TaxSubtotal represents a tax subtotal
@@ -193,7 +194,7 @@ func (ui *Invoice) goblAddTaxNotes(inv *bill.Invoice) {
 	for _, tt := range ui.TaxTotal {
 		for _, st := range tt.TaxSubtotal {
 			tc := st.TaxCategory
-			if tc.TaxExemptionReason == nil || tc.ID == nil || tc.TaxScheme == nil {
+			if tc.TaxExemptionReason == nil || *tc.TaxExemptionReason == "" || tc.ID == nil || tc.TaxScheme == nil {
 				continue
 			}
 			note := &tax.Note{

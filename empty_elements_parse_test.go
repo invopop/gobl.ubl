@@ -69,3 +69,28 @@ func TestParseEmptyElements(t *testing.T) {
 	assert.Nil(t, line.Discounts[0].Percent)
 	assert.Nil(t, line.Discounts[0].Base)
 }
+
+func TestParseEmptyTaxExemptionReason(t *testing.T) {
+	data, err := testLoadXML("en16931/ubl-example2.xml")
+	require.NoError(t, err)
+	doc := string(data)
+	// Add an empty reason to the S 25% subtotal in TaxTotal.
+	subtotal := `<cbc:TaxAmount currencyID="NOK">365.13</cbc:TaxAmount>`
+	require.Equal(t, 1, strings.Count(doc, subtotal))
+	i := strings.Index(doc, subtotal)
+	percent := "<cbc:Percent>25</cbc:Percent>"
+	j := i + strings.Index(doc[i:], percent) + len(percent)
+	doc = doc[:j] + "<cbc:TaxExemptionReason></cbc:TaxExemptionReason>" + doc[j:]
+
+	parsed, err := ubl.Decode([]byte(doc))
+	require.NoError(t, err)
+	env, err := ubl.Import(parsed.(*ubl.Invoice))
+	require.NoError(t, err)
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+
+	// The empty reason on the S category adds no note; the E reason stays.
+	require.NotNil(t, inv.Tax)
+	require.Len(t, inv.Tax.Notes, 1)
+	assert.Equal(t, "Exempt New Means of Transport", inv.Tax.Notes[0].Text)
+}

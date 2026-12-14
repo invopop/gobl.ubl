@@ -231,6 +231,20 @@ var freeText = map[string]bool{
 	// they map to cbc.Code, so they follow the same rule as any other code.
 }
 
+func TestParseNote(t *testing.T) {
+	t.Run("text with line breaks", func(t *testing.T) {
+		n := parseNote("#AAB#CONDITIONS DE PAIEMENT\nLes prestations sont payables comptant.")
+		assert.Equal(t, cbc.Code("AAB"), n.Ext.Get(untdid.ExtKeyTextSubject))
+		assert.Equal(t, "CONDITIONS DE PAIEMENT\nLes prestations sont payables comptant.", n.Text)
+	})
+
+	t.Run("whitespace before code", func(t *testing.T) {
+		n := parseNote("\n  #PMT#Conditions.")
+		assert.Equal(t, cbc.Code("PMT"), n.Ext.Get(untdid.ExtKeyTextSubject))
+		assert.Equal(t, "Conditions.", n.Text)
+	})
+}
+
 // TestReplacementCharCoverage guards the cleanString calls. It injects U+FFFD
 // into one free-text element at a time across every fixture and fails if the
 // marker reaches GOBL, either surviving into a field or failing the digest.
