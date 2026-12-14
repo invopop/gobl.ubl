@@ -97,6 +97,21 @@ type Invoice struct {
 	CreditNoteLines                []InvoiceLine       `xml:"cac:CreditNoteLine,omitempty"`
 }
 
+// rootNamespaces are the declarations an invoice root is always written with,
+// by prefix, as ublInvoice sets the attributes above. The default namespace
+// depends on the document, so it is not listed. Decoding leaves these
+// declarations out of extension content, so a prefix listed here that the root
+// does not declare would be unbound in the written document.
+var rootNamespaces = map[string]string{
+	"cac":  NamespaceCAC,
+	"cbc":  NamespaceCBC,
+	"qdt":  NamespaceQDT,
+	"udt":  NamespaceUDT,
+	"ccts": NamespaceCCTS,
+	"xsi":  NamespaceXSI,
+	"ext":  NamespaceEXT,
+}
+
 func ublInvoice(inv *bill.Invoice, o *options) (*Invoice, error) {
 	tc, err := getTypeCode(inv)
 	if err != nil {

@@ -20,17 +20,6 @@ var ErrNoExtensionContent = errors.New("no extension content")
 // attribute that declares the default namespace.
 const xmlnsPrefix = "xmlns"
 
-// rootNamespaces are the standard declarations of an invoice root, by prefix.
-var rootNamespaces = map[string]string{
-	"cac":  NamespaceCAC,
-	"cbc":  NamespaceCBC,
-	"qdt":  NamespaceQDT,
-	"udt":  NamespaceUDT,
-	"ccts": NamespaceCCTS,
-	"xsi":  NamespaceXSI,
-	"ext":  NamespaceEXT,
-}
-
 // Extensions wraps a list of UBL extensions.
 type Extensions struct {
 	Extension []Extension `xml:"ext:UBLExtension"`

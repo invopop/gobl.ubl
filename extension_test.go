@@ -53,6 +53,15 @@ const (
 
 var testNamespaces = map[string]string{"ex": testNamespace, "cbc": ubl.NamespaceCBC}
 
+// testNames reads the names of the elements in a made-up extension, as a
+// type that keeps elements it does not model would.
+type testNames struct {
+	XMLName  xml.Name `xml:"ex:Data"`
+	Elements []struct {
+		XMLName xml.Name
+	} `xml:",any"`
+}
+
 // document is a root with the declarations the encoder writes on an invoice,
 // so that extensions can be encoded and decoded again in place.
 type document struct {
@@ -534,6 +543,14 @@ func TestExtensionContentDecode(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "A1", d.Code)
 		assert.Equal(t, "n", d.Note, "cbc is a prefix of the root")
+	})
+
+	t.Run("a prefix of the root that the type does not name", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><cbc:Note>n</cbc:Note></ex:Data>`)}
+		d, err := decodeContent[testNames](ec, map[string]string{"ex": testNamespace})
+		require.NoError(t, err)
+		require.Len(t, d.Elements, 1)
+		assert.Equal(t, xml.Name{Space: ubl.NamespaceCBC, Local: "Note"}, d.Elements[0].XMLName)
 	})
 
 	t.Run("bytes that leave out a prefix of the type", func(t *testing.T) {
