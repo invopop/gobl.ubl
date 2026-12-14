@@ -58,7 +58,8 @@ type ExtensionContent struct {
 }
 
 // NewExtensionContent writes the value as the content of an extension. The
-// value must name its element with an XMLName field.
+// value must name its element with an XMLName field, and declare every prefix
+// it writes that an invoice root is not always written with.
 func NewExtensionContent(value any) (*ExtensionContent, error) {
 	data, err := xml.Marshal(value)
 	if err != nil {
