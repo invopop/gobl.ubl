@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
+	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/invopop/xmlctx"
 )
@@ -14,6 +17,15 @@ import (
 // ErrNoExtensionContent is returned when an extension has no content to
 // decode.
 var ErrNoExtensionContent = errors.New("no extension content")
+
+// ErrUnknownPrefix is returned by Decode when the type names its element with
+// a prefix that is neither in ns nor one an invoice root is always written
+// with. Its fields would otherwise be left empty without an error.
+var ErrUnknownPrefix = errors.New("unknown prefix")
+
+// ErrOtherElement is returned by Decode when the content is another element
+// than the one the type names, such as another format's extension.
+var ErrOtherElement = errors.New("extension content is another element")
 
 // xmlnsPrefix is the prefix of namespace declarations. The decoder gives it
 // as the space of an attribute that declares a prefix, and as the name of the
@@ -58,16 +70,25 @@ func NewExtensionContent(value any) (*ExtensionContent, error) {
 }
 
 // Decode decodes the element of the content into v, which must be a
-// pointer. The ns maps the prefixes of v's xml tags to their namespaces, and
-// stands for any of them the content uses without declaring, as content made
-// from a value may. It returns ErrNoExtensionContent when the content has no
-// element.
+// pointer. The ns maps the prefixes of v's xml tags to their namespaces, other
+// than the standard ones an invoice root is always written with, and stands
+// for any of them the content uses without declaring, as content made from a
+// value may.
+//
+// When v names its element in a prefixed XMLName tag, Decode returns
+// ErrUnknownPrefix if that prefix is not mapped, and ErrOtherElement if the
+// content is another element. It returns ErrNoExtensionContent when the
+// content has no element.
 func (ec *ExtensionContent) Decode(v any, ns map[string]string) error {
+	scope := maps.Clone(rootNamespaces)
+	maps.Copy(scope, ns)
+	want, err := elementName(v, scope)
+	if err != nil {
+		return err
+	}
 	if ec == nil {
 		return ErrNoExtensionContent
 	}
-	scope := maps.Clone(rootNamespaces)
-	maps.Copy(scope, ns)
 	data, found, err := declareScope(ec.XML, scope)
 	if err != nil {
 		return err
@@ -75,7 +96,57 @@ func (ec *ExtensionContent) Decode(v any, ns map[string]string) error {
 	if !found {
 		return ErrNoExtensionContent
 	}
-	return xmlctx.Unmarshal(data, v, xmlctx.WithNamespaces(ns))
+	if want.Local != "" {
+		got, err := firstElement(data)
+		if err != nil {
+			return err
+		}
+		if got != want {
+			return fmt.Errorf("%w: got %s in %q, want %s in %q", ErrOtherElement, got.Local, got.Space, want.Local, want.Space)
+		}
+	}
+	return xmlctx.Unmarshal(data, v, xmlctx.WithNamespaces(scope))
+}
+
+// elementName returns the element v names in its XMLName tag, resolved with
+// ns. The name is empty when v has no XMLName field or its tag has no prefix.
+func elementName(v any, ns map[string]string) (xml.Name, error) {
+	t := reflect.TypeOf(v)
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nil || t.Kind() != reflect.Struct {
+		return xml.Name{}, nil
+	}
+	f, ok := t.FieldByName("XMLName")
+	if !ok || f.Type != reflect.TypeOf(xml.Name{}) {
+		return xml.Name{}, nil
+	}
+	tag, _, _ := strings.Cut(f.Tag.Get("xml"), ",")
+	prefix, local, ok := strings.Cut(tag, ":")
+	if !ok {
+		return xml.Name{}, nil
+	}
+	uri, known := ns[prefix]
+	if !known {
+		return xml.Name{}, fmt.Errorf("%w %q in the XMLName tag of %s", ErrUnknownPrefix, prefix, t)
+	}
+	return xml.Name{Space: uri, Local: local}, nil
+}
+
+// firstElement returns the name of the first element in data, with its
+// namespace.
+func firstElement(data []byte) (xml.Name, error) {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return xml.Name{}, err
+		}
+		if start, ok := tok.(xml.StartElement); ok {
+			return start.Name, nil
+		}
+	}
 }
 
 type extensionXML struct {

@@ -560,12 +560,40 @@ func TestExtensionContentDecode(t *testing.T) {
 		assert.Equal(t, "A1", d.Code)
 	})
 
-	t.Run("a declaration of the content wins over the type's", func(t *testing.T) {
-		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="urn:example:other"><ex:Code>A1</ex:Code></ex:Data>`)}
-		d, err := decodeContent[testData](ec, testNamespaces)
+	t.Run("a standard prefix missing from ns", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code><cbc:Note>n</cbc:Note></ex:Data>`)}
+		d, err := decodeContent[testData](ec, map[string]string{"ex": testNamespace})
 		require.NoError(t, err)
-		assert.Equal(t, "urn:example:other", d.XMLName.Space)
-		assert.Empty(t, d.Code, "ex:Code is in another namespace than the type's")
+		assert.Equal(t, "n", d.Note)
+	})
+
+	t.Run("the prefix of the type's element missing from ns", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code></ex:Data>`)}
+		_, err := decodeContent[testData](ec, map[string]string{"cbc": ubl.NamespaceCBC})
+		assert.ErrorIs(t, err, ubl.ErrUnknownPrefix)
+		_, err = decodeContent[testData](nil, nil)
+		assert.ErrorIs(t, err, ubl.ErrUnknownPrefix, "reported without content too")
+	})
+
+	t.Run("the type's element in another namespace", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="urn:example:other"><ex:Code>A1</ex:Code></ex:Data>`)}
+		_, err := decodeContent[testData](ec, testNamespaces)
+		assert.ErrorIs(t, err, ubl.ErrOtherElement)
+	})
+
+	t.Run("another element", func(t *testing.T) {
+		ext := newExtension(t, ubl.SignatureMethod, &documentSignatures{SIGNamespace: ubl.NamespaceSIG})
+		_, err := decodeContent[testData](ext.ExtensionContent, testNamespaces)
+		assert.ErrorIs(t, err, ubl.ErrOtherElement)
+	})
+
+	t.Run("a type that does not name its element", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Other xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code></ex:Other>`)}
+		d, err := decodeContent[struct {
+			Code string `xml:"ex:Code"`
+		}](ec, testNamespaces)
+		require.NoError(t, err)
+		assert.Equal(t, "A1", d.Code)
 	})
 
 	t.Run("malformed bytes", func(t *testing.T) {
