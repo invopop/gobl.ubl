@@ -10,7 +10,7 @@ import (
 
 // What the TDD must leave out, whatever the invoice carries.
 func TestCopyDocumentLeavesOutWhatTheSchematronRejects(t *testing.T) {
-	data, err := ConvertToTDD(bisXML(t, "invoice"), params(tdd.RoleSender))
+	data, err := convertToTDD(bisXML(t, "invoice"), params(tdd.RoleSender))
 	if err != nil {
 		t.Fatalf("convert: %v", err)
 	}

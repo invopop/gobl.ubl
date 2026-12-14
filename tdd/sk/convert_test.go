@@ -139,7 +139,7 @@ func TestConvertToTDDMatchesTheExpectedDocuments(t *testing.T) {
 	for _, c := range cases {
 		name := c.fixture + "-" + string(c.role)
 		t.Run(name, func(t *testing.T) {
-			got, err := ConvertToTDD(bisXML(t, c.fixture), params(c.role))
+			got, err := convertToTDD(bisXML(t, c.fixture), params(c.role))
 			if err != nil {
 				t.Fatalf("convert: %v", err)
 			}
@@ -295,7 +295,7 @@ func TestConvertToTDDRejectsInvalidParams(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := params(tdd.RoleSender)
 			c.change(&p)
-			if _, err := ConvertToTDD(bisXML(t, "invoice"), p); !errors.Is(err, tdd.ErrInvalidInput) {
+			if _, err := convertToTDD(bisXML(t, "invoice"), p); !errors.Is(err, tdd.ErrInvalidInput) {
 				t.Errorf("got %v, want %v", err, tdd.ErrInvalidInput)
 			}
 		})
@@ -354,7 +354,7 @@ func TestConvertToTDDRejectsOtherDocuments(t *testing.T) {
 	}
 	for name, data := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := ConvertToTDD([]byte(data), params(tdd.RoleSender)); !errors.Is(err, tdd.ErrInvalidInput) {
+			if _, err := convertToTDD([]byte(data), params(tdd.RoleSender)); !errors.Is(err, tdd.ErrInvalidInput) {
 				t.Errorf("got %v, want %v", err, tdd.ErrInvalidInput)
 			}
 		})

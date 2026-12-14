@@ -49,8 +49,8 @@ type Params struct {
 
 //--------------------------------------------------------------------------------- Convert
 
-// ConvertToTDD converts a Peppol BIS invoice or credit note (UBL XML) into TDD XML.
-func ConvertToTDD(data []byte, p Params) ([]byte, error) {
+// convertToTDD converts a Peppol BIS invoice or credit note (UBL XML) into TDD XML.
+func convertToTDD(data []byte, p Params) ([]byte, error) {
 	// Check the parameters, filling in the defaults
 	if err := p.normalize(); err != nil {
 		return nil, err
