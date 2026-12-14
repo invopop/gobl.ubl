@@ -58,8 +58,9 @@ func unitLabel(unit cbc.Key, code cbc.Code) string {
 }
 
 // noteCodePattern matches the #CODE#text format used in UBL notes to encode
-// UNTDID 4451 text subject qualifier codes, e.g. "#AAI#some text".
-var noteCodePattern = regexp.MustCompile(`^#([A-Z0-9]+)#(.*)$`)
+// UNTDID 4451 text subject qualifier codes, e.g. "#AAI#some text". The text
+// may span several lines, and leading whitespace before the code is allowed.
+var noteCodePattern = regexp.MustCompile(`(?s)^\s*#([A-Z0-9]+)#(.*)$`)
 
 // parseNote converts a raw UBL note string into a GOBL Note. If the string
 // matches the #CODE#text format the code is stored as the untdid text-subject ext.

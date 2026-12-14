@@ -241,11 +241,35 @@ func TestParseInvoiceUnmappedTypeCodes(t *testing.T) {
 // parseWithTypeCode imports a test file with its BT-3 element swapped.
 func parseWithTypeCode(t *testing.T, name, from, to string) *bill.Invoice {
 	t.Helper()
+	return parseWithReplace(t, name, from, to)
+}
+
+// TestParseInvoiceMultiLineNotes covers a #CODE# note whose text spans several
+// lines: it is read as a single AAB note, so an addon that adds a default note
+// for a missing subject does not add a second one. The line break after the
+// code is trimmed when the invoice is normalized.
+func TestParseInvoiceMultiLineNotes(t *testing.T) {
+	inv := parseWithReplace(t, "en16931/line-allowance-amount.xml",
+		"<cbc:Note>#AAB#Aucun escompte n'est pratiqué par paiement anticipé.</cbc:Note>",
+		"<cbc:Note>#AAB#\nCONDITIONS DE PAIEMENT\nLes prestations sont payables comptant.</cbc:Note>")
+
+	var aab []string
+	for _, n := range inv.Notes {
+		if n.Ext.Get(untdid.ExtKeyTextSubject) == "AAB" {
+			aab = append(aab, n.Text)
+		}
+	}
+	assert.Equal(t, []string{"CONDITIONS DE PAIEMENT\nLes prestations sont payables comptant."}, aab)
+}
+
+// parseWithReplace imports a test file after replacing from with to.
+func parseWithReplace(t *testing.T, name, from, to string) *bill.Invoice {
+	t.Helper()
 
 	raw, err := testLoadXML(name)
 	require.NoError(t, err)
 	data := bytes.Replace(raw, []byte(from), []byte(to), 1)
-	require.NotEqual(t, string(raw), string(data), "BT-3 was not replaced")
+	require.NotEqual(t, string(raw), string(data), "text was not replaced")
 
 	doc, err := ubl.Decode(data)
 	require.NoError(t, err)
