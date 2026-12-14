@@ -53,6 +53,15 @@ const (
 
 var testNamespaces = map[string]string{"ex": testNamespace, "cbc": ubl.NamespaceCBC}
 
+// testNames reads the names of the elements in a made-up extension, as a
+// type that keeps elements it does not model would.
+type testNames struct {
+	XMLName  xml.Name `xml:"ex:Data"`
+	Elements []struct {
+		XMLName xml.Name
+	} `xml:",any"`
+}
+
 // document is a root with the declarations the encoder writes on an invoice,
 // so that extensions can be encoded and decoded again in place.
 type document struct {
@@ -536,6 +545,14 @@ func TestExtensionContentDecode(t *testing.T) {
 		assert.Equal(t, "n", d.Note, "cbc is a prefix of the root")
 	})
 
+	t.Run("a prefix of the root that the type does not name", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><cbc:Note>n</cbc:Note></ex:Data>`)}
+		d, err := decodeContent[testNames](ec, map[string]string{"ex": testNamespace})
+		require.NoError(t, err)
+		require.Len(t, d.Elements, 1)
+		assert.Equal(t, xml.Name{Space: ubl.NamespaceCBC, Local: "Note"}, d.Elements[0].XMLName)
+	})
+
 	t.Run("bytes that leave out a prefix of the type", func(t *testing.T) {
 		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data><ex:Code>A1</ex:Code></ex:Data>`)}
 		d, err := decodeContent[testData](ec, testNamespaces)
@@ -543,12 +560,40 @@ func TestExtensionContentDecode(t *testing.T) {
 		assert.Equal(t, "A1", d.Code)
 	})
 
-	t.Run("a declaration of the content wins over the type's", func(t *testing.T) {
-		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="urn:example:other"><ex:Code>A1</ex:Code></ex:Data>`)}
-		d, err := decodeContent[testData](ec, testNamespaces)
+	t.Run("a standard prefix missing from ns", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code><cbc:Note>n</cbc:Note></ex:Data>`)}
+		d, err := decodeContent[testData](ec, map[string]string{"ex": testNamespace})
 		require.NoError(t, err)
-		assert.Equal(t, "urn:example:other", d.XMLName.Space)
-		assert.Empty(t, d.Code, "ex:Code is in another namespace than the type's")
+		assert.Equal(t, "n", d.Note)
+	})
+
+	t.Run("the prefix of the type's element missing from ns", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code></ex:Data>`)}
+		_, err := decodeContent[testData](ec, map[string]string{"cbc": ubl.NamespaceCBC})
+		assert.ErrorIs(t, err, ubl.ErrUnknownPrefix)
+		_, err = decodeContent[testData](nil, nil)
+		assert.ErrorIs(t, err, ubl.ErrUnknownPrefix, "reported without content too")
+	})
+
+	t.Run("the type's element in another namespace", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Data xmlns:ex="urn:example:other"><ex:Code>A1</ex:Code></ex:Data>`)}
+		_, err := decodeContent[testData](ec, testNamespaces)
+		assert.ErrorIs(t, err, ubl.ErrOtherElement)
+	})
+
+	t.Run("another element", func(t *testing.T) {
+		ext := newExtension(t, ubl.SignatureMethod, &documentSignatures{SIGNamespace: ubl.NamespaceSIG})
+		_, err := decodeContent[testData](ext.ExtensionContent, testNamespaces)
+		assert.ErrorIs(t, err, ubl.ErrOtherElement)
+	})
+
+	t.Run("a type that does not name its element", func(t *testing.T) {
+		ec := &ubl.ExtensionContent{XML: []byte(`<ex:Other xmlns:ex="` + testNamespace + `"><ex:Code>A1</ex:Code></ex:Other>`)}
+		d, err := decodeContent[struct {
+			Code string `xml:"ex:Code"`
+		}](ec, testNamespaces)
+		require.NoError(t, err)
+		assert.Equal(t, "A1", d.Code)
 	})
 
 	t.Run("malformed bytes", func(t *testing.T) {
