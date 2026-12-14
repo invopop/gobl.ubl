@@ -9,7 +9,8 @@ require (
 
 require (
 	cloud.google.com/go v0.118.0
-	github.com/invopop/phorm v0.1.5
+	github.com/google/uuid v1.6.0
+	github.com/invopop/phorm v0.1.6
 	github.com/invopop/validation v0.8.0
 	github.com/invopop/xmlctx v0.14.0
 	github.com/invopop/xmldsig v0.14.0
@@ -24,7 +25,6 @@ require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/expr-lang/expr v1.17.8 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/invopop/yaml v0.3.1 // indirect
 	github.com/jonboulle/clockwork v0.5.0 // indirect
