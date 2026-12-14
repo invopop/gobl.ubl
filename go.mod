@@ -11,7 +11,7 @@ require (
 	cloud.google.com/go v0.118.0
 	github.com/invopop/phorm v0.1.5
 	github.com/invopop/validation v0.8.0
-	github.com/invopop/xmlctx v0.14.0
+	github.com/invopop/xmlctx v0.14.1-0.20261201164753-dea61dcaf7fd
 	github.com/invopop/xmldsig v0.14.0
 )
 
