@@ -81,7 +81,7 @@ func TestCopyDocumentTrimsOptionalElements(t *testing.T) {
 	if err := p.normalize(); err != nil {
 		t.Fatalf("params: %v", err)
 	}
-	td, err := buildTaxData(inv, p)
+	td, err := fillTaxDataDocument(inv, p)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl.ubl/tdd"
+	"github.com/invopop/gobl/l10n"
 )
 
 // TDD-SK identifiers, unchanged in 1.1.0.
@@ -47,41 +48,16 @@ type Params struct {
 	IssuedAt     time.Time // now when zero
 }
 
-//--------------------------------------------------------------------------------- Convert
+//--------------------------------------------------------------------------------- Tax Data Utilities
 
-// convertToTDD converts a Peppol BIS invoice or credit note (UBL XML) into TDD XML.
-func convertToTDD(data []byte, p Params) ([]byte, error) {
-	// Check the parameters, filling in the defaults
-	if err := p.normalize(); err != nil {
-		return nil, err
+// fillTaxDataDocument checks the document can be reported, then fills in its TDD: the
+// header from the parameters and a trimmed copy of the document.
+func fillTaxDataDocument(inv *ubl.Invoice, p Params) (*taxData, error) {
+	// Only invoices between Slovak parties are reported
+	if partyCountry(inv.AccountingSupplierParty.Party) != l10n.SK || partyCountry(inv.AccountingCustomerParty.Party) != l10n.SK {
+		return nil, fmt.Errorf("%w: the invoice is not between parties in Slovakia", tdd.ErrNotReportable)
 	}
 
-	// Decode the invoice or credit note
-	doc, err := ubl.Decode(data)
-	if err != nil {
-		return nil, fmt.Errorf("%w: reading the BIS document: %w", tdd.ErrInvalidInput, err)
-	}
-
-	// Create the invoice struct
-	inv, ok := doc.(*ubl.Invoice)
-	if !ok {
-		return nil, fmt.Errorf("%w: the document is not an invoice or credit note", tdd.ErrInvalidInput)
-	}
-
-	// Build the TDD: its header and the trimmed copy of the document
-	td, err := buildTaxData(inv, p)
-	if err != nil {
-		return nil, err
-	}
-
-	// Encode the TDD as XML
-	return encode(td)
-}
-
-//--------------------------------------------------------------------------------- Convert Utilities
-
-// buildTaxData fills in the TDD of the document with the given parameters.
-func buildTaxData(inv *ubl.Invoice, p Params) (*taxData, error) {
 	// Only the provider that sends the document reports it, so a received one is never reported
 	if p.Role != tdd.RoleSender {
 		return nil, fmt.Errorf("%w: only the provider sending the invoice reports it", tdd.ErrNotReportable)

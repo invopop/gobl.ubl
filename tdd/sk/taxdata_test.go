@@ -108,7 +108,7 @@ func invoiceTaxData(t *testing.T, p Params) *taxData {
 	if err := p.normalize(); err != nil {
 		t.Fatalf("params: %v", err)
 	}
-	td, err := buildTaxData(bisDocument(t, "invoice"), p)
+	td, err := fillTaxDataDocument(bisDocument(t, "invoice"), p)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -320,7 +320,7 @@ func TestBuildTaxDataRejectsUnreportableDocuments(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			inv := bisDocument(t, "invoice")
 			c.change(inv)
-			if _, err := buildTaxData(inv, params(tdd.RoleSender)); !errors.Is(err, c.want) {
+			if _, err := fillTaxDataDocument(inv, params(tdd.RoleSender)); !errors.Is(err, c.want) {
 				t.Errorf("got %v, want %v", err, c.want)
 			}
 		})
@@ -330,7 +330,7 @@ func TestBuildTaxDataRejectsUnreportableDocuments(t *testing.T) {
 		inv := bisDocument(t, "invoice")
 		inv.CustomizationID = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0"
 		inv.AccountingCustomerParty.Party.EndpointID = nil
-		if _, err := buildTaxData(inv, params(tdd.RoleSender)); !errors.Is(err, tdd.ErrInvalidInput) {
+		if _, err := fillTaxDataDocument(inv, params(tdd.RoleSender)); !errors.Is(err, tdd.ErrInvalidInput) {
 			t.Errorf("got %v, want %v", err, tdd.ErrInvalidInput)
 		}
 	})
@@ -339,7 +339,7 @@ func TestBuildTaxDataRejectsUnreportableDocuments(t *testing.T) {
 		inv := bisDocument(t, "invoice")
 		inv.AccountingCustomerParty.Party.EndpointID = nil
 		// The seller does not need the buyer's address
-		if _, err := buildTaxData(inv, params(tdd.RoleSender)); err != nil {
+		if _, err := fillTaxDataDocument(inv, params(tdd.RoleSender)); err != nil {
 			t.Errorf("C2 report failed: %v", err)
 		}
 	})
@@ -384,7 +384,7 @@ func TestBuildTaxDataNeedsAVATIDOnTheSellerOnly(t *testing.T) {
 			for _, change := range c.changes {
 				change(inv)
 			}
-			_, err := buildTaxData(inv, params(tdd.RoleSender))
+			_, err := fillTaxDataDocument(inv, params(tdd.RoleSender))
 			if c.want == nil && err != nil {
 				t.Errorf("got %v, want a TDD", err)
 			}
@@ -400,7 +400,7 @@ func TestBuildTaxDataReportsABuyerNotOnPeppol(t *testing.T) {
 	inv := bisDocument(t, "invoice")
 	inv.AccountingCustomerParty.Party.EndpointID = nil
 
-	td, err := buildTaxData(inv, params(tdd.RoleSender))
+	td, err := fillTaxDataDocument(inv, params(tdd.RoleSender))
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -442,7 +442,7 @@ func TestOnlyTheSenderReports(t *testing.T) {
 				selfBilled(inv)
 			}
 
-			td, err := buildTaxData(inv, params(c.role))
+			td, err := fillTaxDataDocument(inv, params(c.role))
 
 			if c.reporter == "" {
 				if !errors.Is(err, tdd.ErrNotReportable) || !strings.Contains(err.Error(), "only the provider sending the invoice reports it") {

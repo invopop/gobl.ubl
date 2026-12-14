@@ -13,7 +13,7 @@ func testProfile(key cbc.Key) *Profile {
 	return &Profile{
 		Key:       key,
 		Receivers: Receivers{Sandbox: "0242:000001", Live: "0242:000002"},
-		Report: func(_ []byte, _ *Request) (*Report, error) {
+		BuildTaxDataDocument: func(_ []byte, _ *Request) (*Report, error) {
 			return &Report{}, nil
 		},
 	}
@@ -35,10 +35,10 @@ func TestRegisterProfileRefusesWhatCannotBeUsed(t *testing.T) {
 	RegisterProfile(testProfile("test-twice"))
 
 	tests := map[string]*Profile{
-		"no profile":         nil,
-		"no key":             testProfile(""),
-		"no report function": {Key: "test-no-report"},
-		"a key used twice":   testProfile("test-twice"),
+		"no profile":              nil,
+		"no key":                  testProfile(""),
+		"no BuildTaxDataDocument": {Key: "test-no-build"},
+		"a key used twice":        testProfile("test-twice"),
 	}
 	for name, p := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -54,6 +54,36 @@ func TestProfileForAnUnknownKey(t *testing.T) {
 		assert.ErrorIs(t, err, ErrInvalidInput, key)
 		assert.Nil(t, p)
 	}
+}
+
+func TestNewTaxDataDocumentFromInvoice(t *testing.T) {
+	// A profile that records what it was asked to report
+	var gotData []byte
+	var gotReq *Request
+	p := testProfile("test-new")
+	p.BuildTaxDataDocument = func(data []byte, req *Request) (*Report, error) {
+		gotData, gotReq = data, req
+		return &Report{UUID: "report-1"}, nil
+	}
+	RegisterProfile(p)
+
+	t.Run("the profile of the key builds the report", func(t *testing.T) {
+		req := &Request{Role: RoleSender}
+
+		report, err := NewTaxDataDocumentFromInvoice("test-new", []byte("<Invoice/>"), req)
+
+		require.NoError(t, err)
+		assert.Equal(t, "report-1", report.UUID)
+		assert.Equal(t, []byte("<Invoice/>"), gotData)
+		assert.Same(t, req, gotReq)
+	})
+
+	t.Run("an unknown key", func(t *testing.T) {
+		report, err := NewTaxDataDocumentFromInvoice("test-unknown", []byte("<Invoice/>"), &Request{})
+
+		assert.ErrorIs(t, err, ErrInvalidInput)
+		assert.Nil(t, report)
+	})
 }
 
 func TestAllProfilesAreSortedByKey(t *testing.T) {

@@ -21,5 +21,5 @@ func TestProfilesAreRegistered(t *testing.T) {
 
 	p, err := tdd.ProfileFor("sk")
 	require.NoError(t, err)
-	assert.NotNil(t, p.Report)
+	assert.NotNil(t, p.BuildTaxDataDocument)
 }

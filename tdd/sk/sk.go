@@ -47,21 +47,21 @@ func init() {
 // newProfile defines the Slovak profile.
 func newProfile() *tdd.Profile {
 	return &tdd.Profile{
-		Key:          Key,
-		Name:         "Slovakia (TDD-SK)",
-		Country:      l10n.SK,
-		Receivers:    receivers,
-		RequestMLS:   true,
-		VESID:        PhormVESID,
-		DocumentType: PeppolDocumentType,
-		ProcessID:    PeppolProcessID,
-		Report:       report,
+		Key:                  Key,
+		Name:                 "Slovakia (TDD-SK)",
+		Country:              l10n.SK,
+		Receivers:            receivers,
+		RequestMLS:           true,
+		VESID:                PhormVESID,
+		DocumentType:         PeppolDocumentType,
+		ProcessID:            PeppolProcessID,
+		BuildTaxDataDocument: buildTaxDataDocument,
 	}
 }
 
-// report builds the Slovak TDD of a Peppol BIS invoice or credit note, as sender or
-// receiver. It returns ErrNotReportable when Slovakia takes no report of it.
-func report(data []byte, req *tdd.Request) (*tdd.Report, error) {
+// buildTaxDataDocument builds the Slovak TDD of a Peppol BIS invoice or credit note, as
+// sender or receiver. It returns ErrNotReportable when Slovakia takes no report of it.
+func buildTaxDataDocument(data []byte, req *tdd.Request) (*tdd.Report, error) {
 	// Make sure there is a request
 	if req == nil {
 		return nil, fmt.Errorf("%w: no report request", tdd.ErrInvalidInput)
@@ -93,13 +93,8 @@ func report(data []byte, req *tdd.Request) (*tdd.Report, error) {
 		return nil, fmt.Errorf("%w: the document is not an invoice or credit note", tdd.ErrInvalidInput)
 	}
 
-	// Only invoices between Slovak parties are reported
-	if partyCountry(inv.AccountingSupplierParty.Party) != l10n.SK || partyCountry(inv.AccountingCustomerParty.Party) != l10n.SK {
-		return nil, fmt.Errorf("%w: the invoice is not between parties in Slovakia", tdd.ErrNotReportable)
-	}
-
-	// Build the TDD
-	td, err := buildTaxData(inv, params)
+	// Fill in the TDD
+	td, err := fillTaxDataDocument(inv, params)
 	if err != nil {
 		return nil, err
 	}

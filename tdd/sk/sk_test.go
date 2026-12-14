@@ -78,7 +78,7 @@ func TestReportWhatWeSend(t *testing.T) {
 			req := request(tdd.RoleSender)
 			req.Sandbox = true
 
-			report, err := p.Report(tc.sample, req)
+			report, err := p.BuildTaxDataDocument(tc.sample, req)
 			require.NoError(t, err)
 
 			// The report goes from the sending party to the tax authority, under a fresh version 4 UUID
@@ -117,7 +117,7 @@ func TestReportNothingWeReceive(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := p.Report(tc.sample, request(tdd.RoleReceiver))
+			_, err := p.BuildTaxDataDocument(tc.sample, request(tdd.RoleReceiver))
 			assert.ErrorIs(t, err, tdd.ErrNotReportable)
 		})
 	}
@@ -130,7 +130,7 @@ func TestReportKeepsTheType(t *testing.T) {
 		req := request(tdd.RoleSender)
 		req.Type = typ
 
-		report, err := p.Report(bisXML(t, "invoice"), req)
+		report, err := p.BuildTaxDataDocument(bisXML(t, "invoice"), req)
 
 		require.NoError(t, err, typ)
 		assert.Contains(t, string(report.XML), "<pxs:TaxDataTypeCode>"+string(typ)+"</pxs:TaxDataTypeCode>", typ)
@@ -157,19 +157,27 @@ func TestReportSkipsWhatIsNotReported(t *testing.T) {
 	}
 	for name, edit := range tests {
 		t.Run(name, func(t *testing.T) {
-			report, err := p.Report(bisWith(t, "invoice", edit), request(tdd.RoleSender))
+			report, err := p.BuildTaxDataDocument(bisWith(t, "invoice", edit), request(tdd.RoleSender))
 
 			assert.ErrorIs(t, err, tdd.ErrNotReportable)
 			assert.Nil(t, report)
 		})
 	}
 
+	t.Run("a foreign party, built without the profile", func(t *testing.T) {
+		data := bisWith(t, "invoice", tests["a foreign buyer"])
+
+		_, err := convertToTDD(data, params(tdd.RoleSender))
+
+		assert.ErrorIs(t, err, tdd.ErrNotReportable)
+	})
+
 	t.Run("a lower case country is still domestic", func(t *testing.T) {
 		data := bisWith(t, "invoice", func(inv *ubl.Invoice) {
 			inv.AccountingCustomerParty.Party.PostalAddress.Country.IdentificationCode = " sk "
 		})
 
-		_, err := p.Report(data, request(tdd.RoleSender))
+		_, err := p.BuildTaxDataDocument(data, request(tdd.RoleSender))
 
 		assert.NoError(t, err)
 	})
@@ -192,7 +200,7 @@ func TestReportRefusesInvalidInput(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			report, err := p.Report(tc.data, tc.req)
+			report, err := p.BuildTaxDataDocument(tc.data, tc.req)
 
 			assert.ErrorIs(t, err, tdd.ErrInvalidInput)
 			assert.False(t, errors.Is(err, tdd.ErrNotReportable))
@@ -212,7 +220,7 @@ func TestReportConcurrently(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			report, err := p.Report(data, request(tdd.RoleSender))
+			report, err := p.BuildTaxDataDocument(data, request(tdd.RoleSender))
 			if assert.NoError(t, err) {
 				ids[i] = report.UUID
 			}

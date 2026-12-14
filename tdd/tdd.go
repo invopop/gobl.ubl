@@ -1,7 +1,7 @@
 // Package tdd builds the Tax Data Document (TDD) a Peppol service provider sends a tax
 // authority for each invoice it sends (C2) or receives (C3). Each country is a profile
 // in its own package that registers itself, as GOBL regimes and add-ons do: import
-// tdd/profiles to load them all, then find one with ProfileFor.
+// tdd/profiles to load them all, then build a report with NewTaxDataDocumentFromInvoice.
 package tdd
 
 import (
@@ -73,9 +73,9 @@ type Profile struct {
 	DocumentType string // the report's Peppol document type
 	ProcessID    string // the report's Peppol process
 
-	// Report builds the report of a Peppol BIS invoice or credit note (UBL XML), or
-	// returns ErrNotReportable when the country takes no report of it.
-	Report func(data []byte, req *Request) (*Report, error)
+	// BuildTaxDataDocument builds the report of a Peppol BIS invoice or credit note (UBL
+	// XML), or returns ErrNotReportable when the country takes no report of it.
+	BuildTaxDataDocument func(data []byte, req *Request) (*Report, error)
 }
 
 //--------------------------------------------------------------------------------- Registry
@@ -89,8 +89,8 @@ var registry = struct {
 // RegisterProfile adds a country's profile, from its package's init.
 func RegisterProfile(p *Profile) {
 	// Make sure the profile can be used
-	if p == nil || p.Key == cbc.KeyEmpty || p.Report == nil {
-		panic("tdd: a profile needs a key and a report function")
+	if p == nil || p.Key == cbc.KeyEmpty || p.BuildTaxDataDocument == nil {
+		panic("tdd: a profile needs a key and a BuildTaxDataDocument function")
 	}
 
 	// Add it, a key is registered once
@@ -111,6 +111,20 @@ func ProfileFor(key cbc.Key) (*Profile, error) {
 		return nil, fmt.Errorf("%w: unknown tax report profile %q", ErrInvalidInput, key)
 	}
 	return p, nil
+}
+
+// NewTaxDataDocumentFromInvoice builds the report of a Peppol BIS invoice or credit note
+// (UBL XML) with the profile of the key. It returns ErrInvalidInput when no country
+// registered the key, and ErrNotReportable when the country takes no report of it.
+func NewTaxDataDocumentFromInvoice(key cbc.Key, data []byte, req *Request) (*Report, error) {
+	// Find the country's profile
+	p, err := ProfileFor(key)
+	if err != nil {
+		return nil, err
+	}
+
+	// Build the report the country's way
+	return p.BuildTaxDataDocument(data, req)
 }
 
 // AllProfiles lists the registered profiles, by key.
