@@ -1,7 +1,7 @@
 // Package sk is the Slovak tax report profile: the Tax Data Document (TDD-SK 1.1.0) a
 // delivery service sends the Financial Administration (C5) for every invoice it sends,
 // as the seller or, for a self-billed one, as the buyer. It registers itself with
-// pkg/tdd when imported.
+// tdd when imported.
 //
 // The TDD is built from the BIS document as it travels on the network, so its invoice
 // UUID and contents match the invoice the other corners see.

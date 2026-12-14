@@ -1,5 +1,5 @@
 // Package profiles loads every tax report profile, each registering itself with
-// pkg/tdd, as GOBL's regimes package does for its regimes.
+// tdd, as GOBL's regimes package does for its regimes.
 package profiles
 
 import (

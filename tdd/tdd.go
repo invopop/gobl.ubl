@@ -1,7 +1,7 @@
 // Package tdd builds the Tax Data Document (TDD) a Peppol service provider sends a tax
 // authority for each invoice it sends (C2) or receives (C3). Each country is a profile
 // in its own package that registers itself, as GOBL regimes and add-ons do: import
-// pkg/tdd/profiles to load them all, then find one with ProfileFor.
+// tdd/profiles to load them all, then find one with ProfileFor.
 package tdd
 
 import (
