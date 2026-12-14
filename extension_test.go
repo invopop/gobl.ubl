@@ -11,8 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The types below stand for what a converter defines for its own extension:
-// gobl.ubl has no content types.
+// The types below stand for a converter's own extension types.
 
 // documentSignatures is the content of a signature extension.
 type documentSignatures struct {
@@ -53,8 +52,7 @@ const (
 
 var testNamespaces = map[string]string{"ex": testNamespace, "cbc": ubl.NamespaceCBC}
 
-// testNames reads the names of the elements in a made-up extension, as a
-// type that keeps elements it does not model would.
+// testNames reads the element names of a made-up extension.
 type testNames struct {
 	XMLName  xml.Name `xml:"ex:Data"`
 	Elements []struct {
@@ -62,8 +60,7 @@ type testNames struct {
 	} `xml:",any"`
 }
 
-// document is a root with the declarations the encoder writes on an invoice,
-// so that extensions can be encoded and decoded again in place.
+// document is a root with the declarations of an exported invoice.
 type document struct {
 	XMLName    xml.Name        `xml:"Invoice"`
 	UBL        string          `xml:"xmlns,attr"`
@@ -110,9 +107,8 @@ func decodeInvoice(t *testing.T, data string) *ubl.Invoice {
 	return inv
 }
 
-// invoiceXML returns an invoice with one extension holding the content. The
-// attrs are written on the root, on ext:UBLExtensions, on ext:UBLExtension
-// and on ext:ExtensionContent, in that order.
+// invoiceXML returns an invoice with one extension. attrs go on the root,
+// ext:UBLExtensions, ext:UBLExtension and ext:ExtensionContent.
 func invoiceXML(content string, attrs ...string) string {
 	at := func(i int) string {
 		if i < len(attrs) && attrs[i] != "" {
@@ -129,8 +125,8 @@ func invoiceXML(content string, attrs ...string) string {
 		`</ext:UBLExtension></ext:UBLExtensions><cbc:ID>INV-1</cbc:ID></Invoice>`
 }
 
-// assertExtensionPrefixes checks that every element and attribute of the
-// document has its prefix declared.
+// assertExtensionPrefixes checks that every prefix in the document is
+// declared.
 func assertExtensionPrefixes(t *testing.T, data string) {
 	t.Helper()
 	d := xml.NewDecoder(strings.NewReader(data))
@@ -153,8 +149,7 @@ func assertExtensionPrefixes(t *testing.T, data string) {
 	}
 }
 
-// newExtension makes an extension with the URI, holding the value, as a
-// converter does.
+// newExtension makes an extension with the URI and value.
 func newExtension(t *testing.T, uri string, value any) *ubl.Extension {
 	t.Helper()
 	content, err := ubl.NewExtensionContent(value)
@@ -225,8 +220,7 @@ func TestExtensionXMLOmitsEmpty(t *testing.T) {
 	assert.NotContains(t, string(out), "<ext:ExtensionContent>")
 }
 
-// signatureXML is the signature extension as gobl.ubl v0.99.0 writes it.
-// Signed documents depend on these bytes.
+// signatureXML is the signature as v0.99.0 writes it; signed documents need it.
 const signatureXML = `<Extensions><ext:UBLExtension><ext:ExtensionURI>urn:oasis:names:specification:ubl:dsig:enveloped:xades</ext:ExtensionURI><ext:ExtensionContent><sig:UBLDocumentSignatures xmlns:sig="urn:oasis:names:specification:ubl:schema:xsd:CommonSignatureComponents-2" xmlns:sac="urn:oasis:names:specification:ubl:schema:xsd:SignatureAggregateComponents-2" xmlns:sbc="urn:oasis:names:specification:ubl:schema:xsd:SignatureBasicComponents-2"><sac:SignatureInformation><cbc:ID>urn:oasis:names:specification:ubl:signature:1</cbc:ID><sbc:ReferencedSignatureID>urn:oasis:names:specification:ubl:signature:Invoice</sbc:ReferencedSignatureID><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="signature"><ds:SignedInfo><ds:Reference URI=""><ds:DigestValue>ZGlnZXN0</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue Id="">c2lnbmF0dXJl</ds:SignatureValue></ds:Signature></sac:SignatureInformation></sig:UBLDocumentSignatures></ext:ExtensionContent></ext:UBLExtension></Extensions>`
 
 // signatureValue builds signature content with fixed values.
@@ -258,13 +252,12 @@ func TestSignatureExtensionXML(t *testing.T) {
 	assert.Equal(t, signatureXML, string(out))
 }
 
-// signatureDeclarations are the declarations signatureContent needs besides
-// the ones of the root.
+// signatureDeclarations are signatureContent's non-standard declarations.
 const signatureDeclarations = `xmlns:sig="` + ubl.NamespaceSIG + `" xmlns:sac="` + ubl.NamespaceSAC +
 	`" xmlns:sbc="` + ubl.NamespaceSBC + `" xmlns:ds="` + xmldsig.NamespaceDSig + `"`
 
-// signatureContent returns signature content with two information blocks. It
-// uses cbc from the root, and ext inside a text value.
+// signatureContent has two information blocks, cbc from the root and ext in
+// a text value.
 func signatureContent(attrs string) string {
 	if attrs != "" {
 		attrs = " " + attrs
@@ -282,15 +275,12 @@ func signatureContent(attrs string) string {
     `
 }
 
-// sortedSignatureDeclarations are the signature's declarations, sorted by
-// prefix as decoding adds them.
+// sortedSignatureDeclarations are signatureDeclarations as decoding adds them.
 const sortedSignatureDeclarations = `xmlns:ds="` + xmldsig.NamespaceDSig + `" xmlns:sac="` + ubl.NamespaceSAC +
 	`" xmlns:sbc="` + ubl.NamespaceSBC + `" xmlns:sig="` + ubl.NamespaceSIG + `"`
 
-// signaturePlacements lists where a document may declare the prefixes of its
-// signature content, with the content as decoded: the declarations made
-// above it move onto its element, and those of the root's standard set,
-// which the root is always written with, stay there.
+// signaturePlacements lists where the signature's prefixes may be declared,
+// with the content as decoded.
 var signaturePlacements = []struct {
 	name    string
 	content string
@@ -391,8 +381,7 @@ func TestExtensionContentRoundTrip(t *testing.T) {
 }
 
 func TestExtensionContentSourceBytes(t *testing.T) {
-	// the root of invoiceXML declares only standard prefixes, so the content
-	// is kept as it is
+	// invoiceXML's root declares only standard prefixes
 	tests := map[string]string{
 		"element":                `<a:x xmlns:a="urn:example:a"><a:y>1</a:y></a:x>`,
 		"comment":                `<!-- a note --><a:x xmlns:a="urn:example:a"/>`,
@@ -465,8 +454,7 @@ func TestExtensionContentSourceBytes(t *testing.T) {
 	})
 
 	t.Run("root with a prefix", func(t *testing.T) {
-		// the content is in no namespace, and the encoder writes a root with
-		// a default one
+		// the encoder writes a default namespace, so the content gets xmlns=""
 		data := `<ubl:Invoice xmlns:ubl="` + ubl.NamespaceUBLInvoice + `" xmlns:cbc="` + ubl.NamespaceCBC + `" xmlns:ext="` + ubl.NamespaceEXT + `">` +
 			`<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent><Custom/></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions>` +
 			`<cbc:ID>INV-1</cbc:ID></ubl:Invoice>`
@@ -477,8 +465,7 @@ func TestExtensionContentSourceBytes(t *testing.T) {
 	})
 
 	t.Run("standard prefix bound to another namespace", func(t *testing.T) {
-		// a declaration of a standard prefix that the root is not written
-		// with is kept on the content
+		// a standard prefix bound to another namespace stays on the content
 		content := `<cbc:x/>`
 		inv := decodeInvoice(t, invoiceXML(content, "", "", `xmlns:cbc="urn:example:not-cbc"`))
 		assert.Equal(t, `<cbc:x xmlns:cbc="urn:example:not-cbc"/>`, string(extensionAt(t, inv, 0).ExtensionContent.XML))
@@ -612,8 +599,7 @@ func TestExtensionContentDecode(t *testing.T) {
 	})
 }
 
-// hrInvoice declares the prefixes of its extensions on the root, as the
-// Croatian samples do.
+// hrInvoice declares its extension prefixes on the root, like the HR samples.
 const hrInvoice = `<Invoice xmlns="` + ubl.NamespaceUBLInvoice + `" xmlns:cac="` + ubl.NamespaceCAC + `" xmlns:cbc="` + ubl.NamespaceCBC +
 	`" xmlns:ext="` + ubl.NamespaceEXT + `" xmlns:sig="` + ubl.NamespaceSIG + `" xmlns:sac="` + ubl.NamespaceSAC +
 	`" xmlns:hrextac="urn:example:hr">` +

@@ -13,8 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestRootNamespaces checks that rootNamespaces lists exactly what an exported
-// root declares, besides the default namespace.
+// TestRootNamespaces checks rootNamespaces against an exported root.
 func TestRootNamespaces(t *testing.T) {
 	for _, name := range []string{"invoice-minimal.json", "credit-note.json"} {
 		t.Run(name, func(t *testing.T) {
