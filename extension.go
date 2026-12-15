@@ -45,16 +45,21 @@ type ExtensionContent struct {
 	// XML is the content's source bytes. Decoding declares on each top-level
 	// element the namespaces in scope that the root does not always declare.
 	XML []byte
+	// built marks content made by NewExtensionContent, which encoding lays
+	// out with the document. Other content is written as it is.
+	built bool
 }
 
 // NewExtensionContent marshals value, which needs an XMLName field and must
-// declare its non-standard prefixes.
+// declare its non-standard prefixes. Encoding lays the content out with the
+// document, also after XML is replaced. To have bytes written as they are, as
+// signed content needs, make the content with XML instead.
 func NewExtensionContent(value any) (*ExtensionContent, error) {
 	data, err := xml.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
-	return &ExtensionContent{XML: data}, nil
+	return &ExtensionContent{XML: data, built: true}, nil
 }
 
 // Decode reads the content into v, a pointer. ns maps the non-standard
@@ -133,10 +138,55 @@ type extensionXML struct {
 	XML []byte `xml:",innerxml"`
 }
 
-// MarshalXML writes the content as it is.
+// MarshalXML writes built content token by token through e, so it follows
+// e's indentation, and any other content as it is.
 func (ec ExtensionContent) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	start.Attr = nil
-	return e.EncodeElement(extensionXML(ec), start)
+	if !ec.built {
+		return e.EncodeElement(extensionXML{XML: ec.XML}, start)
+	}
+	if err := e.EncodeToken(start); err != nil {
+		return err
+	}
+	d := xml.NewDecoder(bytes.NewReader(ec.XML))
+	for {
+		tok, err := d.RawToken()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if err := e.EncodeToken(prefixed(tok)); err != nil {
+			return err
+		}
+	}
+	return e.EncodeToken(start.End())
+}
+
+// prefixed puts a raw token's prefixes back into its names, since e reads a
+// name's Space as a namespace URI.
+func prefixed(tok xml.Token) xml.Token {
+	switch t := tok.(type) {
+	case xml.StartElement:
+		t.Name = xml.Name{Local: prefixedName(t.Name)}
+		for i := range t.Attr {
+			t.Attr[i].Name = xml.Name{Local: prefixedName(t.Attr[i].Name)}
+		}
+		return t
+	case xml.EndElement:
+		t.Name = xml.Name{Local: prefixedName(t.Name)}
+		return t
+	}
+	return tok
+}
+
+// prefixedName returns a raw name as prefix:local.
+func prefixedName(n xml.Name) string {
+	if n.Space == "" {
+		return n.Local
+	}
+	return n.Space + ":" + n.Local
 }
 
 // UnmarshalXMLScope keeps the content with the declarations in scope that it
@@ -200,11 +250,7 @@ func declareScope(data []byte, scope map[string]string) ([]byte, bool, error) {
 			if depth == 0 {
 				found = true
 				// after the element's name
-				name := t.Name.Local
-				if t.Name.Space != "" {
-					name = t.Name.Space + ":" + name
-				}
-				at += len("<") + len(name)
+				at += len("<") + len(prefixedName(t.Name))
 				out.Write(data[last:at])
 				writeDeclarations(&out, scope, declared(t.Attr))
 				last = at

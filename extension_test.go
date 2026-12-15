@@ -252,6 +252,55 @@ func TestSignatureExtensionXML(t *testing.T) {
 	assert.Equal(t, signatureXML, string(out))
 }
 
+func TestExtensionContentIndent(t *testing.T) {
+	exts := &ubl.Extensions{Extension: []ubl.Extension{
+		*newExtension(t, testURI, &testData{Namespace: testNamespace, Code: "A1", Note: "n"}),
+	}}
+
+	t.Run("built content follows the document's indentation", func(t *testing.T) {
+		assert.Contains(t, encodeExtensions(t, exts, true), `
+      <ext:ExtensionContent>
+        <ex:Data xmlns:ex="urn:example:ext">
+          <ex:Code>A1</ex:Code>
+          <cbc:Note>n</cbc:Note>
+        </ex:Data>
+      </ext:ExtensionContent>`)
+	})
+
+	t.Run("compact output is unchanged", func(t *testing.T) {
+		assert.Contains(t, encodeExtensions(t, exts, false),
+			`<ext:ExtensionContent><ex:Data xmlns:ex="urn:example:ext"><ex:Code>A1</ex:Code><cbc:Note>n</cbc:Note></ex:Data></ext:ExtensionContent>`)
+	})
+
+	t.Run("a value changed after building is not written", func(t *testing.T) {
+		data := &testData{Namespace: testNamespace, Code: "A1"}
+		ext := newExtension(t, testURI, data)
+		data.Code = "B2"
+		out := encodeExtensions(t, &ubl.Extensions{Extension: []ubl.Extension{*ext}}, true)
+		assert.Contains(t, out, `
+        <ex:Data xmlns:ex="urn:example:ext">
+          <ex:Code>A1</ex:Code>
+        </ex:Data>`)
+	})
+
+	t.Run("XML replaced after building is written", func(t *testing.T) {
+		ext := newExtension(t, testURI, &testData{Namespace: testNamespace, Code: "A1"})
+		ext.ExtensionContent.XML = []byte(`<ex:Data xmlns:ex="urn:example:ext"><ex:Code>B2</ex:Code></ex:Data>`)
+		out := encodeExtensions(t, &ubl.Extensions{Extension: []ubl.Extension{*ext}}, true)
+		assert.Contains(t, out, `
+        <ex:Data xmlns:ex="urn:example:ext">
+          <ex:Code>B2</ex:Code>
+        </ex:Data>`)
+	})
+
+	t.Run("content set as XML keeps its bytes", func(t *testing.T) {
+		built := newExtension(t, ubl.SignatureMethod, signatureValue())
+		ext := ubl.Extension{ExtensionURI: built.ExtensionURI, ExtensionContent: &ubl.ExtensionContent{XML: built.ExtensionContent.XML}}
+		out := encodeExtensions(t, &ubl.Extensions{Extension: []ubl.Extension{ext}}, true)
+		assert.Contains(t, out, "<ext:ExtensionContent>"+string(built.ExtensionContent.XML)+"</ext:ExtensionContent>")
+	})
+}
+
 // signatureDeclarations are signatureContent's non-standard declarations.
 const signatureDeclarations = `xmlns:sig="` + ubl.NamespaceSIG + `" xmlns:sac="` + ubl.NamespaceSAC +
 	`" xmlns:sbc="` + ubl.NamespaceSBC + `" xmlns:ds="` + xmldsig.NamespaceDSig + `"`
