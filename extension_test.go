@@ -277,14 +277,20 @@ func TestExtensionContentIndent(t *testing.T) {
 		ext := newExtension(t, testURI, data)
 		data.Code = "B2"
 		out := encodeExtensions(t, &ubl.Extensions{Extension: []ubl.Extension{*ext}}, true)
-		assert.Contains(t, out, `<ext:ExtensionContent><ex:Data xmlns:ex="urn:example:ext"><ex:Code>A1</ex:Code></ex:Data></ext:ExtensionContent>`)
+		assert.Contains(t, out, `
+        <ex:Data xmlns:ex="urn:example:ext">
+          <ex:Code>A1</ex:Code>
+        </ex:Data>`)
 	})
 
-	t.Run("XML set after building is written", func(t *testing.T) {
+	t.Run("XML replaced after building is written", func(t *testing.T) {
 		ext := newExtension(t, testURI, &testData{Namespace: testNamespace, Code: "A1"})
 		ext.ExtensionContent.XML = []byte(`<ex:Data xmlns:ex="urn:example:ext"><ex:Code>B2</ex:Code></ex:Data>`)
 		out := encodeExtensions(t, &ubl.Extensions{Extension: []ubl.Extension{*ext}}, true)
-		assert.Contains(t, out, `<ext:ExtensionContent><ex:Data xmlns:ex="urn:example:ext"><ex:Code>B2</ex:Code></ex:Data></ext:ExtensionContent>`)
+		assert.Contains(t, out, `
+        <ex:Data xmlns:ex="urn:example:ext">
+          <ex:Code>B2</ex:Code>
+        </ex:Data>`)
 	})
 
 	t.Run("content set as XML keeps its bytes", func(t *testing.T) {
