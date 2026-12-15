@@ -79,6 +79,7 @@ func Decode(data []byte) (Document, error) {
 		if err := in.decode(data, ns); err != nil {
 			return nil, err
 		}
+		cleanDocument(in)
 		return in, nil
 
 	case NamespaceUBLApplicationResponse:
@@ -90,6 +91,7 @@ func Decode(data []byte) (Document, error) {
 		})); err != nil {
 			return nil, err
 		}
+		cleanDocument(ar)
 		return ar, nil
 
 	default:
