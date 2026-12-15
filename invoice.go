@@ -97,6 +97,18 @@ type Invoice struct {
 	CreditNoteLines                []InvoiceLine       `xml:"cac:CreditNoteLine,omitempty"`
 }
 
+// rootNamespaces are the prefixes ublInvoice declares on every root. Extension
+// content leaves them out, so keep both in sync.
+var rootNamespaces = map[string]string{
+	"cac":  NamespaceCAC,
+	"cbc":  NamespaceCBC,
+	"qdt":  NamespaceQDT,
+	"udt":  NamespaceUDT,
+	"ccts": NamespaceCCTS,
+	"xsi":  NamespaceXSI,
+	"ext":  NamespaceEXT,
+}
+
 func ublInvoice(inv *bill.Invoice, o *options) (*Invoice, error) {
 	tc, err := getTypeCode(inv)
 	if err != nil {
