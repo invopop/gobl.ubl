@@ -45,16 +45,21 @@ type ExtensionContent struct {
 	// XML is the content's source bytes. Decoding declares on each top-level
 	// element the namespaces in scope that the root does not always declare.
 	XML []byte
+	// value is what NewExtensionContent built the content from. Encoding
+	// writes it in place of XML while it still marshals to XML.
+	value any
 }
 
 // NewExtensionContent marshals value, which needs an XMLName field and must
-// declare its non-standard prefixes.
+// declare its non-standard prefixes. Encoding writes value itself, indented
+// with the document, unless value or XML changed since. To have bytes written
+// exactly, as signed content needs, set XML instead.
 func NewExtensionContent(value any) (*ExtensionContent, error) {
 	data, err := xml.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
-	return &ExtensionContent{XML: data}, nil
+	return &ExtensionContent{XML: data, value: value}, nil
 }
 
 // Decode reads the content into v, a pointer. ns maps the non-standard
@@ -133,10 +138,28 @@ type extensionXML struct {
 	XML []byte `xml:",innerxml"`
 }
 
-// MarshalXML writes the content as it is.
+// MarshalXML writes built content through e, and any other content as XML is.
 func (ec ExtensionContent) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	start.Attr = nil
-	return e.EncodeElement(extensionXML(ec), start)
+	if !ec.built() {
+		return e.EncodeElement(extensionXML{XML: ec.XML}, start)
+	}
+	if err := e.EncodeToken(start); err != nil {
+		return err
+	}
+	if err := e.Encode(ec.value); err != nil {
+		return err
+	}
+	return e.EncodeToken(start.End())
+}
+
+// built reports whether the content has a value that still marshals to XML.
+func (ec ExtensionContent) built() bool {
+	if ec.value == nil {
+		return false
+	}
+	data, err := xml.Marshal(ec.value)
+	return err == nil && bytes.Equal(data, ec.XML)
 }
 
 // UnmarshalXMLScope keeps the content with the declarations in scope that it
