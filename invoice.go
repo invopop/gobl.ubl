@@ -97,11 +97,8 @@ type Invoice struct {
 	CreditNoteLines                []InvoiceLine       `xml:"cac:CreditNoteLine,omitempty"`
 }
 
-// rootNamespaces are the declarations an invoice root is always written with,
-// by prefix, as ublInvoice sets the attributes above. The default namespace
-// depends on the document, so it is not listed. Decoding leaves these
-// declarations out of extension content, so a prefix listed here that the root
-// does not declare would be unbound in the written document.
+// rootNamespaces are the prefixes ublInvoice declares on every root. Extension
+// content leaves them out, so keep both in sync.
 var rootNamespaces = map[string]string{
 	"cac":  NamespaceCAC,
 	"cbc":  NamespaceCBC,

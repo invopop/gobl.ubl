@@ -97,7 +97,7 @@ func Decode(data []byte) (Document, error) {
 	}
 }
 
-// decode reads the invoice from data, whose root is in the ns namespace.
+// decode reads the invoice from data, with ns as the root namespace.
 func (ui *Invoice) decode(data []byte, ns string) error {
 	namespaces := maps.Clone(rootNamespaces)
 	namespaces[""] = ns
