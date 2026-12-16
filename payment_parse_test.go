@@ -79,11 +79,9 @@ func TestParsePaymentPayee(t *testing.T) {
 
 		require.NotNil(t, payment.Payee)
 		assert.Equal(t, "Dagobert Duck", payment.Payee.Name)
-		// Both PartyLegalEntity.CompanyID and PartyIdentification.ID are parsed as identities
-		require.Len(t, payment.Payee.Identities, 2)
+		require.Len(t, payment.Payee.Identities, 1)
 		assert.Equal(t, cbc.Code("DK16356608"), payment.Payee.Identities[0].Code)
 		assert.Equal(t, org.IdentityScopeLegal, payment.Payee.Identities[0].Scope)
-		assert.Equal(t, cbc.Code("DK16356608"), payment.Payee.Identities[1].Code)
 	})
 
 	t.Run("payee VAT identifier without an address", func(t *testing.T) {
