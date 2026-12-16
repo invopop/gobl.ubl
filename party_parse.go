@@ -171,6 +171,23 @@ func handleLegalEntityIdentity(party *Party, p *org.Party) {
 	p.Identities = append(p.Identities, identity)
 }
 
+func legalIdentity(p *org.Party) *org.Identity {
+	for _, id := range p.Identities {
+		if id != nil && id.Scope == org.IdentityScopeLegal {
+			return id
+		}
+	}
+	return nil
+}
+
+func repeatsIdentity(ref, id *org.Identity) bool {
+	if ref == nil || id == nil {
+		return false
+	}
+	return ref.Code == id.Code &&
+		ref.Ext.Get(iso.ExtKeySchemeID) == id.Ext.Get(iso.ExtKeySchemeID)
+}
+
 func handlePartyTaxSchemes(party *Party, p *org.Party) {
 	if len(party.PartyTaxScheme) == 0 {
 		return
@@ -258,6 +275,7 @@ func addTaxSchemeAsIdentity(pts PartyTaxScheme, p *org.Party, countryCode string
 }
 
 func handlePartyIdentifications(party *Party, p *org.Party) {
+	legal := legalIdentity(p)
 	for _, partyID := range party.PartyIdentification {
 		if partyID.ID != nil && partyID.ID.Value != "" {
 			identity := &org.Identity{
@@ -265,6 +283,9 @@ func handlePartyIdentifications(party *Party, p *org.Party) {
 			}
 			if partyID.ID.SchemeID != nil {
 				identity.Ext = identity.Ext.Set(iso.ExtKeySchemeID, cbc.Code(*partyID.ID.SchemeID))
+			}
+			if repeatsIdentity(legal, identity) {
+				continue
 			}
 			if p.Identities == nil {
 				p.Identities = make([]*org.Identity, 0)

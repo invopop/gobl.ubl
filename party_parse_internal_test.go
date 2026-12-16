@@ -60,6 +60,51 @@ func TestGoblPartyLegalForm(t *testing.T) {
 	})
 }
 
+func TestGoblPartyRepeatedLegalIdentity(t *testing.T) {
+	parse := func(t *testing.T, partyID string) *org.Party {
+		t.Helper()
+		in := `<cac:Party xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+			<cac:PartyIdentification>` + partyID + `</cac:PartyIdentification>
+			<cac:PartyLegalEntity>
+				<cbc:RegistrationName>Le Vendeur</cbc:RegistrationName>
+				<cbc:CompanyID schemeID="0002">301921201</cbc:CompanyID>
+			</cac:PartyLegalEntity>
+		</cac:Party>`
+		party := new(Party)
+		require.NoError(t, xmlctx.Unmarshal([]byte(in), party, xmlctx.WithNamespaces(map[string]string{
+			"cac": NamespaceCAC,
+			"cbc": NamespaceCBC,
+		})))
+		return goblParty(party)
+	}
+
+	t.Run("drops the same code under the same scheme", func(t *testing.T) {
+		p := parse(t, `<cbc:ID schemeID="0002">301921201</cbc:ID>`)
+
+		require.Len(t, p.Identities, 1)
+		assert.Equal(t, org.IdentityScopeLegal, p.Identities[0].Scope)
+		assert.Equal(t, cbc.Code("301921201"), p.Identities[0].Code)
+	})
+
+	t.Run("keeps a different code under the same scheme", func(t *testing.T) {
+		p := parse(t, `<cbc:ID schemeID="0002">732829320</cbc:ID>`)
+
+		require.Len(t, p.Identities, 2)
+	})
+
+	t.Run("keeps the same code under another scheme", func(t *testing.T) {
+		p := parse(t, `<cbc:ID schemeID="0009">301921201</cbc:ID>`)
+
+		require.Len(t, p.Identities, 2)
+	})
+
+	t.Run("keeps the same code with no scheme", func(t *testing.T) {
+		p := parse(t, `<cbc:ID>301921201</cbc:ID>`)
+
+		require.Len(t, p.Identities, 2)
+	})
+}
+
 // TestGoblPartyTaxRegistration covers BT-32 on the way in: a non-VAT scheme
 // is a tax registration identifier, never the party's VAT identifier.
 func TestGoblPartyTaxRegistration(t *testing.T) {
