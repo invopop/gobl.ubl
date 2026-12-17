@@ -1,6 +1,8 @@
 package ubl
 
 import (
+	"slices"
+
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/catalogues/cef"
@@ -136,7 +138,7 @@ func (ui *Invoice) addTotals(inv *bill.Invoice) {
 				}
 
 				if inv.Tax != nil {
-					if note := findTaxNote(inv.Tax.Notes, cat.Code, r.Ext); note != nil {
+					if note := FindTaxNote(inv.Tax.Notes, cat.Code, r.Ext); note != nil {
 						taxCat.TaxExemptionReason = &note.Text
 					}
 				}
@@ -188,37 +190,84 @@ func (ui *Invoice) buildTaxCategoryMap() map[string]*taxCategoryInfo {
 	return categoryMap
 }
 
-// goblAddTaxNotes extracts tax notes from UBL TaxTotal subtotals and adds them
-// to the invoice's Tax.Notes.
+// exemptionCode provides the exemption reason code of a line, charge or
+// allowance: its own, or else that of its VAT breakdown entry.
+func exemptionCode(own *string, info *taxCategoryInfo) cbc.Code {
+	if own != nil && *own != "" {
+		return cbc.Code(*own)
+	}
+	if info != nil {
+		return cbc.Code(info.exemptionReasonCode)
+	}
+	return cbc.CodeEmpty
+}
+
+// exemptTaxCategories are the UNTDID tax categories that state an exemption
+// reason; the others must not (BR-S-10, BR-Z-10).
+var exemptTaxCategories = []string{"E", "AE", "K", "G", "O"}
+
+// goblAddTaxNotes reads each exemption reason text into a tax note with the tax
+// category and code it came with: the VAT breakdown's first, then the lines',
+// then the allowances' and charges'.
 func (ui *Invoice) goblAddTaxNotes(inv *bill.Invoice) {
 	for _, tt := range ui.TaxTotal {
-		for _, st := range tt.TaxSubtotal {
-			tc := st.TaxCategory
-			if tc.TaxExemptionReason == nil || *tc.TaxExemptionReason == "" || tc.ID == nil || tc.TaxScheme == nil {
-				continue
+		for i := range tt.TaxSubtotal {
+			goblAddTaxNote(inv, &tt.TaxSubtotal[i].TaxCategory, nil)
+		}
+	}
+	codes := ui.buildTaxCategoryMap()
+	for _, l := range append(ui.InvoiceLines, ui.CreditNoteLines...) {
+		if l.Item != nil && l.Item.ClassifiedTaxCategory != nil {
+			tc := TaxCategory(*l.Item.ClassifiedTaxCategory)
+			goblAddTaxNote(inv, &tc, codes)
+		}
+	}
+	for _, ac := range ui.AllowanceCharge {
+		for _, tc := range ac.TaxCategory {
+			if tc != nil {
+				goblAddTaxNote(inv, tc, codes)
 			}
-			note := &tax.Note{
-				Category: cbc.Code(tc.TaxScheme.ID.Value),
-				Text:     cleanString(*tc.TaxExemptionReason),
-				Ext:      tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: cbc.Code(tc.ID.Value)}),
-			}
-			inv.Tax = inv.Tax.MergeNotes(note)
 		}
 	}
 }
 
-// findTaxNote finds a tax note that matches the given category code and set of
-// extensions by comparing category and the UNTDID tax category extension.
-func findTaxNote(notes []*tax.Note, catCode cbc.Code, ext tax.Extensions) *tax.Note {
-	for _, n := range notes {
-		if n.Category != catCode {
-			continue
-		}
-		if nc := n.Ext.Get(untdid.ExtKeyTaxCategory); nc != cbc.CodeEmpty && nc == ext.Get(untdid.ExtKeyTaxCategory) {
-			return n
+// goblAddTaxNote adds the exemption reason text of a tax category as a tax note
+// with its code, or its VAT breakdown entry's, unless a note of the same
+// category and code is already there.
+func goblAddTaxNote(inv *bill.Invoice, tc *TaxCategory, codes map[string]*taxCategoryInfo) {
+	if tc.ID == nil || !slices.Contains(exemptTaxCategories, tc.ID.Value) || tc.TaxScheme == nil || tc.TaxExemptionReason == nil || *tc.TaxExemptionReason == "" {
+		return
+	}
+	cat := cbc.Code(tc.TaxScheme.ID.Value)
+	ext := tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: cbc.Code(tc.ID.Value)})
+	key := buildTaxCategoryKey(tc.TaxScheme.ID.Value, tc.ID.Value, tc.Percent)
+	if code := exemptionCode(tc.TaxExemptionReasonCode, codes[key]); code != cbc.CodeEmpty {
+		ext = ext.Set(cef.ExtKeyVATEX, code)
+	}
+	if inv.Tax != nil {
+		for _, n := range inv.Tax.Notes {
+			if n.Category == cat && n.Ext.Equals(ext) {
+				return
+			}
 		}
 	}
-	return nil
+	inv.Tax = inv.Tax.MergeNotes(&tax.Note{Category: cat, Text: cleanString(*tc.TaxExemptionReason), Ext: ext})
+}
+
+// FindTaxNote provides the note that applies to a tax combo or rate with these
+// extensions: one with its UNTDID tax category whose other extensions it also
+// has, such as the VATEX code. The note that matches the most extensions wins.
+func FindTaxNote(notes []*tax.Note, catCode cbc.Code, ext tax.Extensions) *tax.Note {
+	var found *tax.Note
+	for _, n := range notes {
+		if n == nil || n.Category != catCode || n.Ext.Get(untdid.ExtKeyTaxCategory) == cbc.CodeEmpty || !ext.Contains(n.Ext) {
+			continue
+		}
+		if found == nil || n.Ext.Len() > found.Ext.Len() {
+			found = n
+		}
+	}
+	return found
 }
 
 // exchangeRatePrecision is the number of decimals kept when deriving a rate

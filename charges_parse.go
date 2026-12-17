@@ -82,8 +82,8 @@ func goblCharge(ac *AllowanceCharge, taxCategoryMap map[string]*taxCategoryInfo)
 
 			// Look up exemption code from TaxTotal
 			key := buildTaxCategoryKey(ac.TaxCategory[0].TaxScheme.ID.Value, ac.TaxCategory[0].ID.Value, ac.TaxCategory[0].Percent)
-			if info, ok := taxCategoryMap[key]; ok && info.exemptionReasonCode != "" {
-				ch.Taxes[0].Ext = ch.Taxes[0].Ext.Set(cef.ExtKeyVATEX, cbc.Code(info.exemptionReasonCode))
+			if code := exemptionCode(ac.TaxCategory[0].TaxExemptionReasonCode, taxCategoryMap[key]); code != cbc.CodeEmpty {
+				ch.Taxes[0].Ext = ch.Taxes[0].Ext.Set(cef.ExtKeyVATEX, code)
 			}
 		}
 
@@ -140,8 +140,8 @@ func goblDiscount(ac *AllowanceCharge, taxCategoryMap map[string]*taxCategoryInf
 
 			// Look up exemption code from TaxTotal
 			key := buildTaxCategoryKey(ac.TaxCategory[0].TaxScheme.ID.Value, ac.TaxCategory[0].ID.Value, ac.TaxCategory[0].Percent)
-			if info, ok := taxCategoryMap[key]; ok && info.exemptionReasonCode != "" {
-				d.Taxes[0].Ext = d.Taxes[0].Ext.Set(cef.ExtKeyVATEX, cbc.Code(info.exemptionReasonCode))
+			if code := exemptionCode(ac.TaxCategory[0].TaxExemptionReasonCode, taxCategoryMap[key]); code != cbc.CodeEmpty {
+				d.Taxes[0].Ext = d.Taxes[0].Ext.Set(cef.ExtKeyVATEX, code)
 			}
 		}
 

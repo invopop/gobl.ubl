@@ -188,3 +188,17 @@ func TestGoblLinePriceDetails(t *testing.T) {
 		assert.False(t, goblCanFold(parent, nil, map[string]*taxCategoryInfo{}))
 	})
 }
+
+func TestGoblLineTaxKeyExemptionCode(t *testing.T) {
+	line := func(code string) *InvoiceLine {
+		ctc := &ClassifiedTaxCategory{ID: &IDType{Value: "E"}, TaxScheme: &TaxScheme{ID: IDType{Value: "VAT"}}}
+		if code != "" {
+			ctc.TaxExemptionReasonCode = &code
+		}
+		return &InvoiceLine{Item: &Item{ClassifiedTaxCategory: ctc}}
+	}
+	codes := map[string]*taxCategoryInfo{buildTaxCategoryKey("VAT", "E", nil): {exemptionReasonCode: "VATEX-EU-132-1B"}}
+
+	assert.NotEqual(t, goblLineTaxKey(line("VATEX-EU-132-1I"), codes), goblLineTaxKey(line(""), codes), "own code")
+	assert.Equal(t, goblLineTaxKey(line("VATEX-EU-132-1B"), codes), goblLineTaxKey(line(""), codes), "breakdown code")
+}

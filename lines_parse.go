@@ -247,11 +247,8 @@ func goblLineTaxKey(it *InvoiceLine, taxCategoryMap map[string]*taxCategoryInfo)
 		cat = ctc.ID.Value
 	}
 	key := buildTaxCategoryKey(ctc.TaxScheme.ID.Value, cat, ctc.Percent)
-	exemption := ""
-	if info, ok := taxCategoryMap[key]; ok {
-		exemption = info.exemptionReasonCode
-	}
-	return key + ":" + normalizeTaxPercent(ctc.Percent) + ":" + exemption
+	exemption := exemptionCode(ctc.TaxExemptionReasonCode, taxCategoryMap[key])
+	return key + ":" + normalizeTaxPercent(ctc.Percent) + ":" + exemption.String()
 }
 
 // The inverse of newGroupLines.
@@ -541,8 +538,8 @@ func goblConvertLineItemTaxes(di *Item, line *bill.Line, taxCategoryMap map[stri
 
 		// Try to get exemption code from TaxTotal
 		key := buildTaxCategoryKey(ctc.TaxScheme.ID.Value, ctc.ID.Value, ctc.Percent)
-		if info, ok := taxCategoryMap[key]; ok && info.exemptionReasonCode != "" {
-			line.Taxes[0].Ext = line.Taxes[0].Ext.Set(cef.ExtKeyVATEX, cbc.Code(info.exemptionReasonCode))
+		if code := exemptionCode(ctc.TaxExemptionReasonCode, taxCategoryMap[key]); code != cbc.CodeEmpty {
+			line.Taxes[0].Ext = line.Taxes[0].Ext.Set(cef.ExtKeyVATEX, code)
 		}
 
 	}

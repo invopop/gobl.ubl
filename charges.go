@@ -120,7 +120,7 @@ func makeTaxCategory(taxes tax.Set, notes []*tax.Note) []*TaxCategory {
 		if v := t.Ext.Get(cef.ExtKeyVATEX).String(); v != "" {
 			category.TaxExemptionReasonCode = &v
 		}
-		if note := findTaxNote(notes, t.Category, t.Ext); note != nil {
+		if note := FindTaxNote(notes, t.Category, t.Ext); note != nil {
 			category.TaxExemptionReason = &note.Text
 		}
 
