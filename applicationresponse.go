@@ -54,8 +54,16 @@ type Response struct {
 // Status carries a coded clarification within a Response. The code list it draws
 // from is identified by the StatusReasonCode listID and is profile-specific.
 type Status struct {
-	StatusReasonCode *IDType  `xml:"cbc:StatusReasonCode,omitempty"`
-	StatusReason     []string `xml:"cbc:StatusReason,omitempty"`
+	ConditionCode    *IDType      `xml:"cbc:ConditionCode,omitempty"`
+	ReferenceDate    string       `xml:"cbc:ReferenceDate,omitempty"`
+	StatusReasonCode *IDType      `xml:"cbc:StatusReasonCode,omitempty"`
+	StatusReason     []string     `xml:"cbc:StatusReason,omitempty"`
+	Condition        []*Condition `xml:"cac:Condition,omitempty"`
+}
+
+// Condition represents a condition of a status
+type Condition struct {
+	AttributeID IDType `xml:"cbc:AttributeID"`
 }
 
 // ResponseDocumentReference identifies the document being responded to. The
@@ -66,6 +74,8 @@ type ResponseDocumentReference struct {
 	UUID             string  `xml:"cbc:UUID,omitempty"`
 	IssueDate        string  `xml:"cbc:IssueDate,omitempty"`
 	DocumentTypeCode *IDType `xml:"cbc:DocumentTypeCode"`
+	DocumentType     string  `xml:"cbc:DocumentType,omitempty"`
+	IssuerParty      *Party  `xml:"cac:IssuerParty,omitempty"`
 }
 
 func ublApplicationResponse(st *bill.Status, o *options) *ApplicationResponse {
