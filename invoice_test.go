@@ -1,10 +1,12 @@
 package ubl_test
 
 import (
+	"strings"
 	"testing"
 
 	ubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
@@ -164,4 +166,45 @@ func TestConvertInvoiceUnregisteredRegime(t *testing.T) {
 		// With an unknown regime currency, no tax-accounting currency is emitted.
 		assert.Empty(t, out.TaxCurrencyCode)
 	})
+}
+
+// UBL places BT-7 differently in each document: after the notes in an invoice, and
+// right after the issue time in a credit note, before its type code.
+func TestTaxPointDateOrder(t *testing.T) {
+	tests := []struct {
+		name   string
+		file   string
+		before string // the element the tax point date comes before
+		after  string // the element the tax point date comes after
+	}{
+		{"invoice", "invoice-complete.json", "<cbc:DocumentCurrencyCode>", "<cbc:InvoiceTypeCode>"},
+		{"credit note", "credit-note.json", "<cbc:CreditNoteTypeCode>", "<cbc:IssueDate>"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			env := loadTestEnvelope(t, tc.file)
+			inv, ok := env.Extract().(*bill.Invoice)
+			require.True(t, ok)
+			inv.ValueDate = cal.NewDate(2024, 2, 10)
+
+			doc, err := ubl.ExportInvoice(env)
+			require.NoError(t, err)
+			data, err := ubl.Encode(doc)
+			require.NoError(t, err)
+			out := string(data)
+
+			// The date is written once, in its place
+			tpd := "<cbc:TaxPointDate>2024-02-10</cbc:TaxPointDate>"
+			require.Equal(t, 1, strings.Count(out, "<cbc:TaxPointDate>"), out)
+			assert.Less(t, strings.Index(out, tc.after), strings.Index(out, tpd))
+			assert.Less(t, strings.Index(out, tpd), strings.Index(out, tc.before))
+
+			// And it reads back as the value date
+			parsed, err := ubl.Decode(data)
+			require.NoError(t, err)
+			back, err := ubl.Import(parsed)
+			require.NoError(t, err)
+			assert.Equal(t, "2024-02-10", back.Extract().(*bill.Invoice).ValueDate.String())
+		})
+	}
 }

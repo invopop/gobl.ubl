@@ -49,6 +49,13 @@ type Invoice struct {
 	IssueTime          string      `xml:"cbc:IssueTime,omitempty"`
 	DueDate            string      `xml:"cbc:DueDate,omitempty"`
 
+	// CreditNoteTaxPointDate is BT-7 in a credit note, where UBL places it before
+	// the type code rather than after the notes, as TaxPointDate is in an invoice.
+	// Its tag name only keeps Go's encoder from refusing a second TaxPointDate
+	// field: it is written as cbc:TaxPointDate, and a credit note's tax point date
+	// is read into TaxPointDate.
+	CreditNoteTaxPointDate creditNoteTaxPointDate `xml:"cbc:CreditNoteTaxPointDate,omitempty"`
+
 	InvoiceTypeCode    *IDType `xml:"cbc:InvoiceTypeCode,omitempty"`
 	CreditNoteTypeCode *IDType `xml:"cbc:CreditNoteTypeCode,omitempty"`
 
@@ -165,9 +172,13 @@ func ublInvoice(inv *bill.Invoice, o *options) (*Invoice, error) {
 		out.CreditNoteTypeCode = &IDType{Value: tc}
 	}
 
-	// BT-7: VAT point date
+	// BT-7: VAT point date, in the place each document gives it
 	if inv.ValueDate != nil {
-		out.TaxPointDate = formatDate(*inv.ValueDate)
+		if out.CreditNoteTypeCode != nil {
+			out.CreditNoteTaxPointDate = creditNoteTaxPointDate(formatDate(*inv.ValueDate))
+		} else {
+			out.TaxPointDate = formatDate(*inv.ValueDate)
+		}
 	}
 
 	if len(inv.Notes) > 0 {
@@ -261,4 +272,16 @@ func (ui *Invoice) getInvoiceTypeBasedOnXMLName() cbc.Key {
 	default:
 		return bill.InvoiceTypeStandard
 	}
+}
+
+// creditNoteTaxPointDate writes a credit note's tax point date as
+// cbc:TaxPointDate, whatever the name of the field holding it.
+type creditNoteTaxPointDate string
+
+// MarshalXML writes the date as cbc:TaxPointDate, nothing when it is empty.
+func (d creditNoteTaxPointDate) MarshalXML(e *xml.Encoder, _ xml.StartElement) error {
+	if d == "" {
+		return nil
+	}
+	return e.EncodeElement(string(d), xml.StartElement{Name: xml.Name{Local: "cbc:TaxPointDate"}})
 }
