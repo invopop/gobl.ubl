@@ -81,7 +81,8 @@ type CustomerParty struct {
 
 // ServiceProviderParty represents a service provider party in a transaction
 type ServiceProviderParty struct {
-	Party *Party `xml:"cac:Party"`
+	ServiceTypeCode *string `xml:"cbc:ServiceTypeCode"` // not in EN 16931
+	Party           *Party  `xml:"cac:Party"`
 }
 
 // Party represents a party involved in a transaction

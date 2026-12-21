@@ -95,6 +95,12 @@ func rescaleToCurrency(a num.Amount, ccy string) string {
 	return a.String()
 }
 
+// Annotation represents a note on the document
+type Annotation struct {
+	SubjectCode       *string `xml:"cbc:SubjectCode,omitempty"`
+	AnnotationContent string  `xml:"cbc:AnnotationContent"`
+}
+
 // Signature represents a digital signature
 type Signature struct {
 	ID                         string      `xml:"cbc:ID"`
@@ -123,7 +129,7 @@ type OrderLineReference struct {
 // Item represents an item in an invoice line
 type Item struct {
 	Description                  *string                    `xml:"cbc:Description"`
-	Name                         string                     `xml:"cbc:Name"`
+	Name                         string                     `xml:"cbc:Name,omitempty"`
 	BuyersItemIdentification     *ItemIdentification        `xml:"cac:BuyersItemIdentification"`
 	SellersItemIdentification    *ItemIdentification        `xml:"cac:SellersItemIdentification"`
 	StandardItemIdentification   *ItemIdentification        `xml:"cac:StandardItemIdentification"`
@@ -159,9 +165,10 @@ type ClassifiedTaxCategory struct {
 
 // AdditionalItemProperty represents an additional property of an item
 type AdditionalItemProperty struct {
-	Name          string    `xml:"cbc:Name"`
-	Value         string    `xml:"cbc:Value,omitempty"`
-	ValueQuantity *Quantity `xml:"cbc:ValueQuantity,omitempty"`
+	Name           string    `xml:"cbc:Name"`
+	Value          string    `xml:"cbc:Value,omitempty"`
+	ValueQuantity  *Quantity `xml:"cbc:ValueQuantity,omitempty"`
+	ValueQualifier []string  `xml:"cbc:ValueQualifier,omitempty"` // not in EN 16931
 }
 
 // Price represents the price of an item

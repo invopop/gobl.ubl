@@ -72,9 +72,10 @@ type PaymentTerms struct {
 
 // PrepaidPayment represents a prepaid payment
 type PrepaidPayment struct {
-	ID            string  `xml:"cbc:ID"`
+	ID            string  `xml:"cbc:ID,omitempty"`
 	PaidAmount    *Amount `xml:"cbc:PaidAmount"`
 	ReceivedDate  *string `xml:"cbc:ReceivedDate"`
+	PaidDate      *string `xml:"cbc:PaidDate"` // not in EN 16931
 	InstructionID *string `xml:"cbc:InstructionID"`
 }
 
