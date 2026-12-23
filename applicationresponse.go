@@ -58,6 +58,7 @@ type Status struct {
 	ReferenceDate    string       `xml:"cbc:ReferenceDate,omitempty"`
 	StatusReasonCode *IDType      `xml:"cbc:StatusReasonCode,omitempty"`
 	StatusReason     []string     `xml:"cbc:StatusReason,omitempty"`
+	SequenceID       string       `xml:"cbc:SequenceID,omitempty"`
 	Condition        []*Condition `xml:"cac:Condition,omitempty"`
 }
 
@@ -70,12 +71,15 @@ type Condition struct {
 // DocumentTypeCode is profile-specific (drawn from a profile's code list) and is
 // stamped by the matching format; the generic mapping leaves it unset.
 type ResponseDocumentReference struct {
-	ID               string  `xml:"cbc:ID"`
-	UUID             string  `xml:"cbc:UUID,omitempty"`
-	IssueDate        string  `xml:"cbc:IssueDate,omitempty"`
-	DocumentTypeCode *IDType `xml:"cbc:DocumentTypeCode"`
-	DocumentType     string  `xml:"cbc:DocumentType,omitempty"`
-	IssuerParty      *Party  `xml:"cac:IssuerParty,omitempty"`
+	ID                                string   `xml:"cbc:ID"`
+	UUID                              string   `xml:"cbc:UUID,omitempty"`
+	IssueDate                         string   `xml:"cbc:IssueDate,omitempty"`
+	DocumentTypeCode                  *IDType  `xml:"cbc:DocumentTypeCode"`
+	DocumentType                      string   `xml:"cbc:DocumentType,omitempty"`
+	ReferencedDocumentInternalAddress string   `xml:"cbc:ReferencedDocumentInternalAddress,omitempty"`
+	DocumentStatusCode                string   `xml:"cbc:DocumentStatusCode,omitempty"`
+	DocumentDescription               []string `xml:"cbc:DocumentDescription,omitempty"`
+	IssuerParty                       *Party   `xml:"cac:IssuerParty,omitempty"`
 }
 
 func ublApplicationResponse(st *bill.Status, o *options) *ApplicationResponse {
