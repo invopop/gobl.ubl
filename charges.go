@@ -2,7 +2,6 @@ package ubl
 
 import (
 	"github.com/invopop/gobl/bill"
-	"github.com/invopop/gobl/catalogues/cef"
 	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/num"
 	"github.com/invopop/gobl/tax"
@@ -23,22 +22,18 @@ func (ui *Invoice) addCharges(inv *bill.Invoice) {
 	if inv.Charges == nil && inv.Discounts == nil {
 		return
 	}
-	var notes []*tax.Note
-	if inv.Tax != nil {
-		notes = inv.Tax.Notes
-	}
 	ui.AllowanceCharge = make([]AllowanceCharge, len(inv.Charges)+len(inv.Discounts))
 	// Use invoice sum (before discounts) as base amount for percentage calculations
 	baseAmount := inv.Totals.Sum
 	for i, ch := range inv.Charges {
-		ui.AllowanceCharge[i] = makeCharge(ch, string(inv.Currency), baseAmount, notes)
+		ui.AllowanceCharge[i] = makeCharge(ch, string(inv.Currency), baseAmount)
 	}
 	for i, d := range inv.Discounts {
-		ui.AllowanceCharge[i+len(inv.Charges)] = makeDiscount(d, string(inv.Currency), baseAmount, notes)
+		ui.AllowanceCharge[i+len(inv.Charges)] = makeDiscount(d, string(inv.Currency), baseAmount)
 	}
 }
 
-func makeCharge(ch *bill.Charge, ccy string, baseAmount num.Amount, notes []*tax.Note) AllowanceCharge {
+func makeCharge(ch *bill.Charge, ccy string, baseAmount num.Amount) AllowanceCharge {
 	// BT-99/BT-100: the document level charge amount and its base, capped at
 	// the currency's precision by BR-DEC-05 and BR-DEC-06.
 	c := AllowanceCharge{
@@ -66,13 +61,13 @@ func makeCharge(ch *bill.Charge, ccy string, baseAmount num.Amount, notes []*tax
 		}
 	}
 	if ch.Taxes != nil {
-		c.TaxCategory = makeTaxCategory(ch.Taxes, notes)
+		c.TaxCategory = makeTaxCategory(ch.Taxes)
 	}
 
 	return c
 }
 
-func makeDiscount(d *bill.Discount, ccy string, baseAmount num.Amount, notes []*tax.Note) AllowanceCharge {
+func makeDiscount(d *bill.Discount, ccy string, baseAmount num.Amount) AllowanceCharge {
 	// BT-92/BT-93: the document level allowance amount and its base, capped
 	// at the currency's precision by BR-DEC-01 and BR-DEC-02.
 	c := AllowanceCharge{
@@ -100,13 +95,17 @@ func makeDiscount(d *bill.Discount, ccy string, baseAmount num.Amount, notes []*
 		}
 	}
 	if d.Taxes != nil {
-		c.TaxCategory = makeTaxCategory(d.Taxes, notes)
+		c.TaxCategory = makeTaxCategory(d.Taxes)
 	}
 
 	return c
 }
 
-func makeTaxCategory(taxes tax.Set, notes []*tax.Note) []*TaxCategory {
+// makeTaxCategory builds the TaxCategory entries for document-level
+// AllowanceCharge elements (BG-20/BG-21). Per EN 16931 and UBL-CR-480/481,
+// exemption codes and reasons (BT-120/BT-121) belong solely on TaxSubtotal
+// (BG-23) and are omitted here.
+func makeTaxCategory(taxes tax.Set) []*TaxCategory {
 	set := []*TaxCategory{}
 	for _, t := range taxes {
 		category := TaxCategory{}
@@ -115,13 +114,6 @@ func makeTaxCategory(taxes tax.Set, notes []*tax.Note) []*TaxCategory {
 		e := t.Ext.Get(untdid.ExtKeyTaxCategory).String()
 		if e != "" {
 			category.ID = &IDType{Value: e}
-		}
-
-		if v := t.Ext.Get(cef.ExtKeyVATEX).String(); v != "" {
-			category.TaxExemptionReasonCode = &v
-		}
-		if note := findTaxNote(notes, t.Category, t.Ext); note != nil {
-			category.TaxExemptionReason = &note.Text
 		}
 
 		// Set percent: required unless category is "O" (outside scope)
