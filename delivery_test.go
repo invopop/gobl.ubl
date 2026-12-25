@@ -1,6 +1,7 @@
 package ubl_test
 
 import (
+	"strings"
 	"testing"
 
 	ubl "github.com/invopop/gobl.ubl"
@@ -100,6 +101,58 @@ func TestNewDelivery(t *testing.T) {
 		assert.Equal(t, "523427", *doc.Delivery[0].DeliveryLocation.Address.PostalZone)
 		assert.Equal(t, "RegionD", *doc.Delivery[0].DeliveryLocation.Address.CountrySubentity)
 		assert.Equal(t, "NO", doc.Delivery[0].DeliveryLocation.Address.Country.IdentificationCode)
+	})
+
+	t.Run("delivery party omits PartyLegalEntity per UBL-CR-397 and round-trips receiver name", func(t *testing.T) {
+		env := loadTestEnvelope(t, "invoice-without-buyers-tax-id.json")
+		inv, ok := env.Extract().(*bill.Invoice)
+		require.True(t, ok)
+
+		inv.Delivery.Receiver.Name = "Client Delivery Warehouse GmbH"
+		require.NoError(t, env.Calculate())
+
+		doc, err := ubl.ExportInvoice(env)
+		require.NoError(t, err)
+
+		require.Len(t, doc.Delivery, 1)
+		dp := doc.Delivery[0].DeliveryParty
+		require.NotNil(t, dp)
+		require.NotNil(t, dp.PartyName)
+		assert.Equal(t, "Client Delivery Warehouse GmbH", dp.PartyName.Name)
+		assert.Nil(t, dp.PartyLegalEntity, "UBL-CR-397 forbids DeliveryParty/PartyLegalEntity")
+		assert.Nil(t, dp.PostalAddress, "UBL-CR-394 forbids DeliveryParty/PostalAddress")
+
+		xmlBytes, err := ubl.Encode(doc)
+		require.NoError(t, err)
+		xmlStr := string(xmlBytes)
+		start := strings.Index(xmlStr, "<cac:DeliveryParty>")
+		end := strings.Index(xmlStr, "</cac:DeliveryParty>")
+		require.NotEqual(t, -1, start)
+		require.Greater(t, end, start)
+		deliveryPartyXML := xmlStr[start:end]
+		assert.Contains(t, deliveryPartyXML, "<cbc:Name>Client Delivery Warehouse GmbH</cbc:Name>")
+		assert.NotContains(t, deliveryPartyXML, "PartyLegalEntity")
+
+		decoded, err := ubl.Decode(xmlBytes)
+		require.NoError(t, err)
+		parsedEnv, err := ubl.Import(decoded)
+		require.NoError(t, err)
+		parsedInv, ok := parsedEnv.Extract().(*bill.Invoice)
+		require.True(t, ok)
+		require.NotNil(t, parsedInv.Delivery)
+		require.NotNil(t, parsedInv.Delivery.Receiver)
+		assert.Equal(t, "Client Delivery Warehouse GmbH", parsedInv.Delivery.Receiver.Name)
+	})
+
+	t.Run("peppol-reverse-charge.json delivery party omits PartyLegalEntity", func(t *testing.T) {
+		doc := testInvoiceFrom(t, "peppol/peppol-reverse-charge.json")
+
+		require.Len(t, doc.Delivery, 1)
+		dp := doc.Delivery[0].DeliveryParty
+		require.NotNil(t, dp)
+		require.NotNil(t, dp.PartyName)
+		assert.Equal(t, "Example Customer Organization", dp.PartyName.Name)
+		assert.Nil(t, dp.PartyLegalEntity, "UBL-CR-397 forbids DeliveryParty/PartyLegalEntity")
 	})
 
 }
