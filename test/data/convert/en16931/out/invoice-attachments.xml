@@ -26,8 +26,6 @@
     <cac:Attachment>
       <cac:ExternalReference>
         <cbc:URI>testfile.com/test.html</cbc:URI>
-        <cbc:MimeCode>application/pdf</cbc:MimeCode>
-        <cbc:FileName>test</cbc:FileName>
       </cac:ExternalReference>
     </cac:Attachment>
   </cac:AdditionalDocumentReference>

@@ -2,6 +2,7 @@ package ubl_test
 
 import (
 	"encoding/base64"
+	"encoding/xml"
 	"testing"
 
 	ubl "github.com/invopop/gobl.ubl"
@@ -24,8 +25,14 @@ func TestAttachments(t *testing.T) {
 
 		extRef := ref.Attachment.ExternalReference
 		assert.Equal(t, "testfile.com/test.html", extRef.URI)
-		assert.Equal(t, "application/pdf", extRef.MimeCode)
-		assert.Equal(t, "test", extRef.FileName)
+		// UBL-CR-125 / UBL-CR-129: ExternalReference must not emit MimeCode or FileName
+		assert.Empty(t, extRef.MimeCode)
+		assert.Empty(t, extRef.FileName)
+
+		out, err := xml.Marshal(ref)
+		require.NoError(t, err)
+		assert.NotContains(t, string(out), "MimeCode")
+		assert.NotContains(t, string(out), "FileName")
 	})
 
 	t.Run("add binary attachment", func(t *testing.T) {

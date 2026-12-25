@@ -61,14 +61,6 @@ func (ui *Invoice) AddAttachments(attachments []*org.Attachment) {
 				URI: a.URL,
 			}
 
-			if a.MIME != "" {
-				extRef.MimeCode = a.MIME
-			}
-
-			if a.Name != "" {
-				extRef.FileName = a.Name
-			}
-
 			if a.Digest != nil {
 				extRef.DocumentHash = a.Digest.Value
 				extRef.HashAlgorithmMethod = string(a.Digest.Algorithm)
