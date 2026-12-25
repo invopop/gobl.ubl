@@ -367,6 +367,7 @@ func taxRegistrationScheme(id *org.Identity) string {
 // according to UBL rules:
 //   - UBL-CR-394: A UBL invoice should not include the DeliveryParty PostalAddress
 //     (it's already in DeliveryLocation)
+//   - UBL-CR-397: A UBL invoice should not include the DeliveryParty PartyLegalEntity
 func newDeliveryParty(party *org.Party) *Party {
 	if party == nil {
 		return nil
@@ -380,15 +381,11 @@ func newDeliveryParty(party *org.Party) *Party {
 		p.PartyName = &PartyName{
 			Name: party.Name,
 		}
-		// Only add PartyLegalEntity if name is not empty
-		p.PartyLegalEntity = &PartyLegalEntity{
-			RegistrationName: &party.Name,
-		}
 		hasContent = true
 	}
 
-	// Note: Intentionally NOT including PostalAddress per UBL-CR-394
-	// The address is already in DeliveryLocation
+	// Note: Intentionally NOT including PartyLegalEntity per UBL-CR-397
+	// or PostalAddress per UBL-CR-394 (the address is already in DeliveryLocation).
 
 	contact := &Contact{}
 
