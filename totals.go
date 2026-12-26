@@ -21,7 +21,7 @@ type TaxTotal struct {
 
 // TaxSubtotal represents a tax subtotal
 type TaxSubtotal struct {
-	TaxableAmount                Amount      `xml:"cbc:TaxableAmount,omitempty"`
+	TaxableAmount                Amount      `xml:"cbc:TaxableAmount"`
 	TaxAmount                    Amount      `xml:"cbc:TaxAmount"`
 	TransactionCurrencyTaxAmount *Amount     `xml:"cbc:TransactionCurrencyTaxAmount,omitempty"`
 	TaxCategory                  TaxCategory `xml:"cac:TaxCategory"`
@@ -121,10 +121,8 @@ func (ui *Invoice) addTotals(inv *bill.Invoice) {
 				// BT-116/BT-117: the taxable base and tax amount per
 				// category, capped by BR-DEC-19 and BR-DEC-20.
 				subtotal := TaxSubtotal{
-					TaxAmount: newAmount(r.Amount, currency),
-				}
-				if r.Base != (num.Amount{}) {
-					subtotal.TaxableAmount = newAmount(r.Base, currency)
+					TaxableAmount: newAmount(r.Base, currency),
+					TaxAmount:     newAmount(r.Amount, currency),
 				}
 				taxCat := TaxCategory{}
 
