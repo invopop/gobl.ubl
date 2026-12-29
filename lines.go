@@ -36,6 +36,14 @@ type InvoiceLine struct {
 	hierarchy *LineBillingReference
 }
 
+// CollectionInvoiceLine represents an amount collected on behalf of a third party
+type CollectionInvoiceLine struct {
+	ID                              string          `xml:"cbc:ID"`
+	TaxInclusiveLineExtensionAmount *Amount         `xml:"cbc:TaxInclusiveLineExtensionAmount"`
+	TaxTotal                        *ChargeTaxTotal `xml:"cac:TaxTotal,omitempty"`
+	Item                            *Item           `xml:"cac:Item"`
+}
+
 // LineDocReference defines a document reference at line level (BT-128)
 type LineDocReference struct {
 	ID               IDType  `xml:"cbc:ID"`

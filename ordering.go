@@ -46,6 +46,11 @@ type ProjectReference struct {
 	ID string `xml:"cbc:ID,omitempty"`
 }
 
+// BuyerAssignedReference represents a reference assigned by the buyer
+type BuyerAssignedReference struct {
+	BuyerReference string `xml:"cbc:BuyerReference,omitempty"`
+}
+
 // OrderReferenceNotApplicable is the filler OIOUBL and Peppol accept when
 // there is no order reference to give.
 const OrderReferenceNotApplicable = "NA"

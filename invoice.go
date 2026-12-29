@@ -52,49 +52,52 @@ type Invoice struct {
 	InvoiceTypeCode    *IDType `xml:"cbc:InvoiceTypeCode,omitempty"`
 	CreditNoteTypeCode *IDType `xml:"cbc:CreditNoteTypeCode,omitempty"`
 
-	Note                           []string            `xml:"cbc:Note,omitempty"`
-	TaxPointDate                   string              `xml:"cbc:TaxPointDate,omitempty"`
-	DocumentCurrencyCode           string              `xml:"cbc:DocumentCurrencyCode,omitempty"`
-	TaxCurrencyCode                string              `xml:"cbc:TaxCurrencyCode,omitempty"`
-	PricingCurrencyCode            string              `xml:"cbc:PricingCurrencyCode,omitempty"`
-	PaymentCurrencyCode            string              `xml:"cbc:PaymentCurrencyCode,omitempty"`
-	PaymentAlternativeCurrencyCode string              `xml:"cbc:PaymentAlternativeCurrencyCode,omitempty"`
-	AccountingCost                 string              `xml:"cbc:AccountingCost,omitempty"`
-	LineCountNumeric               int                 `xml:"cbc:LineCountNumeric,omitempty"`
-	BuyerReference                 string              `xml:"cbc:BuyerReference,omitempty"`
-	InvoicePeriod                  []Period            `xml:"cac:InvoicePeriod,omitempty"`
-	DiscrepancyResponse            []Response          `xml:"cac:DiscrepancyResponse,omitempty"` // not in EN 16931, credit notes only
-	OrderReference                 *OrderReference     `xml:"cac:OrderReference,omitempty"`
-	BillingReference               []*BillingReference `xml:"cac:BillingReference,omitempty"`
-	DespatchDocumentReference      []Reference         `xml:"cac:DespatchDocumentReference,omitempty"`
-	ReceiptDocumentReference       []Reference         `xml:"cac:ReceiptDocumentReference,omitempty"`
-	StatementDocumentReference     []Reference         `xml:"cac:StatementDocumentReference,omitempty"`
-	OriginatorDocumentReference    []Reference         `xml:"cac:OriginatorDocumentReference,omitempty"`
-	ContractDocumentReference      []Reference         `xml:"cac:ContractDocumentReference,omitempty"`
-	AdditionalDocumentReference    []Reference         `xml:"cac:AdditionalDocumentReference,omitempty"`
-	ProjectReference               []ProjectReference  `xml:"cac:ProjectReference,omitempty"`
-	Signature                      []Signature         `xml:"cac:Signature,omitempty"`
-	AccountingSupplierParty        SupplierParty       `xml:"cac:AccountingSupplierParty"`
-	AccountingCustomerParty        CustomerParty       `xml:"cac:AccountingCustomerParty"`
-	PayeeParty                     *Party              `xml:"cac:PayeeParty,omitempty"`
-	BuyerCustomerParty             *CustomerParty      `xml:"cac:BuyerCustomerParty,omitempty"`
-	SellerSupplierParty            *SupplierParty      `xml:"cac:SellerSupplierParty,omitempty"`
-	TaxRepresentativeParty         *Party              `xml:"cac:TaxRepresentativeParty,omitempty"`
-	Delivery                       []*Delivery         `xml:"cac:Delivery,omitempty"`
-	DeliveryTerms                  *DeliveryTerms      `xml:"cac:DeliveryTerms,omitempty"`
-	PaymentMeans                   []PaymentMeans      `xml:"cac:PaymentMeans,omitempty"`
-	PaymentTerms                   *PaymentTerms       `xml:"cac:PaymentTerms,omitempty"`
-	PrepaidPayment                 []PrepaidPayment    `xml:"cac:PrepaidPayment,omitempty"`
-	AllowanceCharge                []AllowanceCharge   `xml:"cac:AllowanceCharge,omitempty"`
-	TaxExchangeRate                *ExchangeRate       `xml:"cac:TaxExchangeRate,omitempty"`
-	PricingExchangeRate            *ExchangeRate       `xml:"cac:PricingExchangeRate,omitempty"`
-	PaymentExchangeRate            *ExchangeRate       `xml:"cac:PaymentExchangeRate,omitempty"`
-	PaymentAlternativeExchangeRate *ExchangeRate       `xml:"cac:PaymentAlternativeExchangeRate,omitempty"`
-	TaxTotal                       []TaxTotal          `xml:"cac:TaxTotal,omitempty"`
-	WithholdingTaxTotal            []TaxTotal          `xml:"cac:WithholdingTaxTotal,omitempty"`
-	LegalMonetaryTotal             MonetaryTotal       `xml:"cac:LegalMonetaryTotal"`
-	InvoiceLines                   []InvoiceLine       `xml:"cac:InvoiceLine,omitempty"`
-	CreditNoteLines                []InvoiceLine       `xml:"cac:CreditNoteLine,omitempty"`
+	Note                           []string                 `xml:"cbc:Note,omitempty"`
+	TaxPointDate                   string                   `xml:"cbc:TaxPointDate,omitempty"`
+	DocumentCurrencyCode           string                   `xml:"cbc:DocumentCurrencyCode,omitempty"`
+	TaxCurrencyCode                string                   `xml:"cbc:TaxCurrencyCode,omitempty"`
+	PricingCurrencyCode            string                   `xml:"cbc:PricingCurrencyCode,omitempty"`
+	PaymentCurrencyCode            string                   `xml:"cbc:PaymentCurrencyCode,omitempty"`
+	PaymentAlternativeCurrencyCode string                   `xml:"cbc:PaymentAlternativeCurrencyCode,omitempty"`
+	AccountingCost                 string                   `xml:"cbc:AccountingCost,omitempty"`
+	LineCountNumeric               int                      `xml:"cbc:LineCountNumeric,omitempty"`
+	BuyerReference                 string                   `xml:"cbc:BuyerReference,omitempty"`
+	InvoicePeriod                  []Period                 `xml:"cac:InvoicePeriod,omitempty"`
+	DiscrepancyResponse            []Response               `xml:"cac:DiscrepancyResponse,omitempty"` // not in EN 16931, credit notes only
+	OrderReference                 *OrderReference          `xml:"cac:OrderReference,omitempty"`
+	BillingReference               []*BillingReference      `xml:"cac:BillingReference,omitempty"`
+	DespatchDocumentReference      []Reference              `xml:"cac:DespatchDocumentReference,omitempty"`
+	ReceiptDocumentReference       []Reference              `xml:"cac:ReceiptDocumentReference,omitempty"`
+	StatementDocumentReference     []Reference              `xml:"cac:StatementDocumentReference,omitempty"`
+	OriginatorDocumentReference    []Reference              `xml:"cac:OriginatorDocumentReference,omitempty"`
+	ContractDocumentReference      []Reference              `xml:"cac:ContractDocumentReference,omitempty"`
+	AdditionalDocumentReference    []Reference              `xml:"cac:AdditionalDocumentReference,omitempty"`
+	ProjectReference               []ProjectReference       `xml:"cac:ProjectReference,omitempty"`
+	BuyerAssignedReference         []BuyerAssignedReference `xml:"cac:BuyerAssignedReference,omitempty"` // UBL 2.5
+	Annotation                     []Annotation             `xml:"cac:Annotation,omitempty"`             // UBL 2.5
+	Signature                      []Signature              `xml:"cac:Signature,omitempty"`
+	AccountingSupplierParty        SupplierParty            `xml:"cac:AccountingSupplierParty"`
+	AccountingCustomerParty        CustomerParty            `xml:"cac:AccountingCustomerParty"`
+	PayeeParty                     *Party                   `xml:"cac:PayeeParty,omitempty"`
+	BuyerCustomerParty             *CustomerParty           `xml:"cac:BuyerCustomerParty,omitempty"`
+	SellerSupplierParty            *SupplierParty           `xml:"cac:SellerSupplierParty,omitempty"`
+	TaxRepresentativeParty         *Party                   `xml:"cac:TaxRepresentativeParty,omitempty"`
+	Delivery                       []*Delivery              `xml:"cac:Delivery,omitempty"`
+	DeliveryTerms                  *DeliveryTerms           `xml:"cac:DeliveryTerms,omitempty"`
+	PaymentMeans                   []PaymentMeans           `xml:"cac:PaymentMeans,omitempty"`
+	PaymentTerms                   *PaymentTerms            `xml:"cac:PaymentTerms,omitempty"`
+	PrepaidPayment                 []PrepaidPayment         `xml:"cac:PrepaidPayment,omitempty"`
+	AllowanceCharge                []AllowanceCharge        `xml:"cac:AllowanceCharge,omitempty"`
+	TaxExchangeRate                *ExchangeRate            `xml:"cac:TaxExchangeRate,omitempty"`
+	PricingExchangeRate            *ExchangeRate            `xml:"cac:PricingExchangeRate,omitempty"`
+	PaymentExchangeRate            *ExchangeRate            `xml:"cac:PaymentExchangeRate,omitempty"`
+	PaymentAlternativeExchangeRate *ExchangeRate            `xml:"cac:PaymentAlternativeExchangeRate,omitempty"`
+	TaxTotal                       []TaxTotal               `xml:"cac:TaxTotal,omitempty"`
+	WithholdingTaxTotal            []TaxTotal               `xml:"cac:WithholdingTaxTotal,omitempty"`
+	LegalMonetaryTotal             MonetaryTotal            `xml:"cac:LegalMonetaryTotal"`
+	CollectionInvoiceLines         []CollectionInvoiceLine  `xml:"cac:CollectionInvoiceLine,omitempty"` // UBL 2.5
+	InvoiceLines                   []InvoiceLine            `xml:"cac:InvoiceLine,omitempty"`
+	CreditNoteLines                []InvoiceLine            `xml:"cac:CreditNoteLine,omitempty"`
 }
 
 // rootNamespaces are the prefixes ublInvoice declares on every root. Extension
