@@ -150,6 +150,7 @@ type CommodityClassification struct {
 // ClassifiedTaxCategory represents a classified tax category
 type ClassifiedTaxCategory struct {
 	ID                     *IDType    `xml:"cbc:ID,omitempty"`
+	Name                   *string    `xml:"cbc:Name,omitempty"` // not in EN 16931
 	Percent                *string    `xml:"cbc:Percent,omitempty"`
 	TaxExemptionReasonCode *string    `xml:"cbc:TaxExemptionReasonCode,omitempty"` // not in EN 16931
 	TaxExemptionReason     *string    `xml:"cbc:TaxExemptionReason,omitempty"`     // not in EN 16931
