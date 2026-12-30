@@ -49,11 +49,7 @@ type Invoice struct {
 	IssueTime          string      `xml:"cbc:IssueTime,omitempty"`
 	DueDate            string      `xml:"cbc:DueDate,omitempty"`
 
-	// CreditNoteTaxPointDate is BT-7 in a credit note, where UBL places it before
-	// the type code rather than after the notes, as TaxPointDate is in an invoice.
-	// Its tag name only keeps Go's encoder from refusing a second TaxPointDate
-	// field: it is written as cbc:TaxPointDate, and a credit note's tax point date
-	// is read into TaxPointDate.
+	// CreditNoteTaxPointDate is TaxPointDate in a credit note, written before the type code
 	CreditNoteTaxPointDate creditNoteTaxPointDate `xml:"cbc:CreditNoteTaxPointDate,omitempty"`
 
 	InvoiceTypeCode    *IDType `xml:"cbc:InvoiceTypeCode,omitempty"`

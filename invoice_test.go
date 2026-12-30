@@ -205,6 +205,20 @@ func TestTaxPointDateOrder(t *testing.T) {
 			back, err := ubl.Import(parsed)
 			require.NoError(t, err)
 			assert.Equal(t, "2024-02-10", back.Extract().(*bill.Invoice).ValueDate.String())
+
+			// It keeps its place when written again
+			again, err := ubl.Encode(parsed)
+			require.NoError(t, err)
+			out = string(again)
+			require.Equal(t, 1, strings.Count(out, "<cbc:TaxPointDate>"), out)
+			assert.Less(t, strings.Index(out, tc.after), strings.Index(out, tpd))
+			assert.Less(t, strings.Index(out, tpd), strings.Index(out, tc.before))
+
+			// And the exported document can be imported without writing it
+			back, err = ubl.Import(doc)
+			require.NoError(t, err)
+			require.NotNil(t, back.Extract().(*bill.Invoice).ValueDate)
+			assert.Equal(t, "2024-02-10", back.Extract().(*bill.Invoice).ValueDate.String())
 		})
 	}
 }
