@@ -54,18 +54,32 @@ type Response struct {
 // Status carries a coded clarification within a Response. The code list it draws
 // from is identified by the StatusReasonCode listID and is profile-specific.
 type Status struct {
-	StatusReasonCode *IDType  `xml:"cbc:StatusReasonCode,omitempty"`
-	StatusReason     []string `xml:"cbc:StatusReason,omitempty"`
+	ConditionCode    *IDType      `xml:"cbc:ConditionCode,omitempty"`
+	ReferenceDate    string       `xml:"cbc:ReferenceDate,omitempty"`
+	StatusReasonCode *IDType      `xml:"cbc:StatusReasonCode,omitempty"`
+	StatusReason     []string     `xml:"cbc:StatusReason,omitempty"`
+	SequenceID       string       `xml:"cbc:SequenceID,omitempty"`
+	Condition        []*Condition `xml:"cac:Condition,omitempty"`
+}
+
+// Condition represents a condition of a status
+type Condition struct {
+	AttributeID IDType `xml:"cbc:AttributeID"`
 }
 
 // ResponseDocumentReference identifies the document being responded to. The
 // DocumentTypeCode is profile-specific (drawn from a profile's code list) and is
 // stamped by the matching format; the generic mapping leaves it unset.
 type ResponseDocumentReference struct {
-	ID               string  `xml:"cbc:ID"`
-	UUID             string  `xml:"cbc:UUID,omitempty"`
-	IssueDate        string  `xml:"cbc:IssueDate,omitempty"`
-	DocumentTypeCode *IDType `xml:"cbc:DocumentTypeCode"`
+	ID                                string   `xml:"cbc:ID"`
+	UUID                              string   `xml:"cbc:UUID,omitempty"`
+	IssueDate                         string   `xml:"cbc:IssueDate,omitempty"`
+	DocumentTypeCode                  *IDType  `xml:"cbc:DocumentTypeCode"`
+	DocumentType                      string   `xml:"cbc:DocumentType,omitempty"`
+	ReferencedDocumentInternalAddress string   `xml:"cbc:ReferencedDocumentInternalAddress,omitempty"`
+	DocumentStatusCode                string   `xml:"cbc:DocumentStatusCode,omitempty"`
+	DocumentDescription               []string `xml:"cbc:DocumentDescription,omitempty"`
+	IssuerParty                       *Party   `xml:"cac:IssuerParty,omitempty"`
 }
 
 func ublApplicationResponse(st *bill.Status, o *options) *ApplicationResponse {

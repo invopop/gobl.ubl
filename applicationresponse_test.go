@@ -215,6 +215,40 @@ func TestParseApplicationResponseFansOutLines(t *testing.T) {
 	assert.Equal(t, "INV-2", st.Lines[1].Doc.Code.String())
 }
 
+func TestDecodeApplicationResponseStatus(t *testing.T) {
+	doc, err := ubl.Decode([]byte(`<ApplicationResponse xmlns="urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cac:DocumentResponse>
+    <cac:Response>
+      <cac:Status>
+        <cbc:ConditionCode>01</cbc:ConditionCode>
+        <cbc:ReferenceDate>2026-05-30</cbc:ReferenceDate>
+        <cac:Condition><cbc:AttributeID>DueDate</cbc:AttributeID></cac:Condition>
+      </cac:Status>
+    </cac:Response>
+    <cac:DocumentReference>
+      <cbc:ID>INV-1</cbc:ID>
+      <cbc:DocumentType>Invoice</cbc:DocumentType>
+      <cac:IssuerParty><cac:PartyName><cbc:Name>Seller Co</cbc:Name></cac:PartyName></cac:IssuerParty>
+    </cac:DocumentReference>
+  </cac:DocumentResponse>
+</ApplicationResponse>`))
+	require.NoError(t, err)
+	ar, ok := doc.(*ubl.ApplicationResponse)
+	require.True(t, ok)
+
+	require.Len(t, ar.DocumentResponse[0].Response.Status, 1)
+	status := ar.DocumentResponse[0].Response.Status[0]
+	assert.Equal(t, "01", status.ConditionCode.Value)
+	assert.Equal(t, "2026-05-30", status.ReferenceDate)
+	require.Len(t, status.Condition, 1)
+	assert.Equal(t, "DueDate", status.Condition[0].AttributeID.Value)
+
+	ref := ar.DocumentResponse[0].DocumentReference
+	assert.Equal(t, "Invoice", ref.DocumentType)
+	require.NotNil(t, ref.IssuerParty)
+	assert.Equal(t, "Seller Co", ref.IssuerParty.PartyName.Name)
+}
+
 // baseStatus provides a minimal response status with a single line.
 func baseStatus() *bill.Status {
 	return &bill.Status{
