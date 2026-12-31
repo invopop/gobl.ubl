@@ -262,3 +262,20 @@ func (ui *Invoice) getInvoiceTypeBasedOnXMLName() cbc.Key {
 		return bill.InvoiceTypeStandard
 	}
 }
+
+// MarshalXML writes the document in the field order of its own schema.
+func (ui Invoice) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	// Name the root after the document, when it has a name
+	if ui.XMLName.Local != "" {
+		start.Name = ui.XMLName
+	}
+
+	// Write a credit note in its own order
+	if ui.getInvoiceTypeBasedOnXMLName() == bill.InvoiceTypeCreditNote {
+		return e.EncodeElement(newCreditNote(&ui), start)
+	}
+
+	// Write an invoice as it is, through a type without this method
+	type invoice Invoice
+	return e.EncodeElement(invoice(ui), start)
+}
