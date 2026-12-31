@@ -169,12 +169,8 @@ func (ui *Invoice) parseInvoiceDates(out *bill.Invoice) error {
 	}
 
 	// BT-7: VAT point date
-	taxPointDate := ui.TaxPointDate
-	if ui.CreditNoteTaxPointDate != "" {
-		taxPointDate = string(ui.CreditNoteTaxPointDate)
-	}
-	if taxPointDate != "" {
-		vd, err := parseDate(taxPointDate)
+	if ui.TaxPointDate != "" {
+		vd, err := parseDate(ui.TaxPointDate)
 		if err != nil {
 			return err
 		}

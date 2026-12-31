@@ -101,17 +101,7 @@ func Decode(data []byte) (Document, error) {
 func (ui *Invoice) decode(data []byte, ns string) error {
 	namespaces := maps.Clone(rootNamespaces)
 	namespaces[""] = ns
-	err := xmlctx.Unmarshal(data, ui, xmlctx.WithNamespaces(namespaces))
-	if err != nil {
-		return err
-	}
-
-	// Keep a credit note's tax point date where it is written
-	if ns == NamespaceUBLCreditNote {
-		ui.CreditNoteTaxPointDate = creditNoteTaxPointDate(ui.TaxPointDate)
-		ui.TaxPointDate = ""
-	}
-	return nil
+	return xmlctx.Unmarshal(data, ui, xmlctx.WithNamespaces(namespaces))
 }
 
 // Import converts the UBL document into a GOBL envelope. The format is

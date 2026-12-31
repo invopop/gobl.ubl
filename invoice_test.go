@@ -8,6 +8,7 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -168,57 +169,89 @@ func TestConvertInvoiceUnregisteredRegime(t *testing.T) {
 	})
 }
 
-// UBL places BT-7 differently in each document: after the notes in an invoice, and
-// right after the issue time in a credit note, before its type code.
-func TestTaxPointDateOrder(t *testing.T) {
+// TestDocumentOrder checks the elements that invoices and credit notes place differently.
+func TestDocumentOrder(t *testing.T) {
+	taxPointDate := func(inv *bill.Invoice) {
+		inv.ValueDate = cal.NewDate(2024, 2, 10)
+		inv.Notes = []*org.Note{{Text: "A note"}}
+	}
+	references := func(inv *bill.Invoice) {
+		inv.Ordering = &bill.Ordering{
+			Contracts:  []*org.DocumentRef{{Code: "CONTRACT-1"}},
+			Tender:     []*org.DocumentRef{{Code: "TENDER-1"}},
+			Identities: []*org.Identity{{Code: "OBJECT-1"}},
+		}
+	}
+
 	tests := []struct {
 		name   string
 		file   string
-		before string // the element the tax point date comes before
-		after  string // the element the tax point date comes after
+		change func(inv *bill.Invoice)
+		want   []string // the opening tags, in the order they are written
 	}{
-		{"invoice", "invoice-complete.json", "<cbc:DocumentCurrencyCode>", "<cbc:InvoiceTypeCode>"},
-		{"credit note", "credit-note.json", "<cbc:CreditNoteTypeCode>", "<cbc:IssueDate>"},
+		{
+			"invoice tax point date", "invoice-complete.json", taxPointDate,
+			[]string{"<cbc:IssueDate>", "<cbc:InvoiceTypeCode>", "<cbc:Note>", "<cbc:TaxPointDate>", "<cbc:DocumentCurrencyCode>"},
+		},
+		{
+			"credit note tax point date", "credit-note.json", taxPointDate,
+			[]string{"<cbc:IssueDate>", "<cbc:TaxPointDate>", "<cbc:CreditNoteTypeCode>", "<cbc:Note>", "<cbc:DocumentCurrencyCode>"},
+		},
+		{
+			"invoice references", "invoice-complete.json", references,
+			[]string{"<cac:OriginatorDocumentReference>", "<cac:ContractDocumentReference>", "<cac:AdditionalDocumentReference>", "<cac:AccountingSupplierParty>"},
+		},
+		{
+			"credit note references", "credit-note.json", references,
+			[]string{"<cac:ContractDocumentReference>", "<cac:AdditionalDocumentReference>", "<cac:OriginatorDocumentReference>", "<cac:AccountingSupplierParty>"},
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			// Export the changed document
 			env := loadTestEnvelope(t, tc.file)
 			inv, ok := env.Extract().(*bill.Invoice)
 			require.True(t, ok)
-			inv.ValueDate = cal.NewDate(2024, 2, 10)
-
+			tc.change(inv)
 			doc, err := ubl.ExportInvoice(env)
 			require.NoError(t, err)
-			data, err := ubl.Encode(doc)
+
+			// Check the order, indented and compact
+			indented, err := ubl.Encode(doc)
 			require.NoError(t, err)
-			out := string(data)
+			assertTagOrder(t, string(indented), tc.want)
+			compact, err := ubl.EncodeCompact(doc)
+			require.NoError(t, err)
+			assertTagOrder(t, string(compact), tc.want)
 
-			// The date is written once, in its place
-			tpd := "<cbc:TaxPointDate>2024-02-10</cbc:TaxPointDate>"
-			require.Equal(t, 1, strings.Count(out, "<cbc:TaxPointDate>"), out)
-			assert.Less(t, strings.Index(out, tc.after), strings.Index(out, tpd))
-			assert.Less(t, strings.Index(out, tpd), strings.Index(out, tc.before))
-
-			// And it reads back as the value date
-			parsed, err := ubl.Decode(data)
+			// Read it back
+			parsed, err := ubl.Decode(indented)
 			require.NoError(t, err)
 			back, err := ubl.Import(parsed)
 			require.NoError(t, err)
-			assert.Equal(t, "2024-02-10", back.Extract().(*bill.Invoice).ValueDate.String())
-
-			// It keeps its place when written again
-			again, err := ubl.Encode(parsed)
-			require.NoError(t, err)
-			out = string(again)
-			require.Equal(t, 1, strings.Count(out, "<cbc:TaxPointDate>"), out)
-			assert.Less(t, strings.Index(out, tc.after), strings.Index(out, tpd))
-			assert.Less(t, strings.Index(out, tpd), strings.Index(out, tc.before))
-
-			// And the exported document can be imported without writing it
-			back, err = ubl.Import(doc)
-			require.NoError(t, err)
-			require.NotNil(t, back.Extract().(*bill.Invoice).ValueDate)
-			assert.Equal(t, "2024-02-10", back.Extract().(*bill.Invoice).ValueDate.String())
+			got, ok := back.Extract().(*bill.Invoice)
+			require.True(t, ok)
+			assert.Equal(t, inv.Type, got.Type)
+			assert.Equal(t, inv.ValueDate, got.ValueDate)
+			if inv.Ordering != nil && len(inv.Ordering.Tender) > 0 {
+				require.NotNil(t, got.Ordering)
+				require.Len(t, got.Ordering.Contracts, 1)
+				assert.Equal(t, inv.Ordering.Contracts[0].Code, got.Ordering.Contracts[0].Code)
+				require.Len(t, got.Ordering.Tender, 1)
+				assert.Equal(t, inv.Ordering.Tender[0].Code, got.Ordering.Tender[0].Code)
+			}
 		})
+	}
+}
+
+// assertTagOrder checks that each tag is in the document, after the previous one.
+func assertTagOrder(t *testing.T, doc string, tags []string) {
+	t.Helper()
+	last := -1
+	for _, tag := range tags {
+		at := strings.Index(doc, tag)
+		require.NotEqual(t, -1, at, "%s is missing", tag)
+		assert.Greater(t, at, last, "%s is out of place", tag)
+		last = at
 	}
 }

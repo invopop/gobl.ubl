@@ -49,9 +49,6 @@ type Invoice struct {
 	IssueTime          string      `xml:"cbc:IssueTime,omitempty"`
 	DueDate            string      `xml:"cbc:DueDate,omitempty"`
 
-	// CreditNoteTaxPointDate is TaxPointDate in a credit note, written before the type code
-	CreditNoteTaxPointDate creditNoteTaxPointDate `xml:"cbc:CreditNoteTaxPointDate,omitempty"`
-
 	InvoiceTypeCode    *IDType `xml:"cbc:InvoiceTypeCode,omitempty"`
 	CreditNoteTypeCode *IDType `xml:"cbc:CreditNoteTypeCode,omitempty"`
 
@@ -168,13 +165,9 @@ func ublInvoice(inv *bill.Invoice, o *options) (*Invoice, error) {
 		out.CreditNoteTypeCode = &IDType{Value: tc}
 	}
 
-	// BT-7: VAT point date, in the place each document gives it
+	// BT-7: VAT point date
 	if inv.ValueDate != nil {
-		if out.CreditNoteTypeCode != nil {
-			out.CreditNoteTaxPointDate = creditNoteTaxPointDate(formatDate(*inv.ValueDate))
-		} else {
-			out.TaxPointDate = formatDate(*inv.ValueDate)
-		}
+		out.TaxPointDate = formatDate(*inv.ValueDate)
 	}
 
 	if len(inv.Notes) > 0 {
@@ -270,14 +263,19 @@ func (ui *Invoice) getInvoiceTypeBasedOnXMLName() cbc.Key {
 	}
 }
 
-// creditNoteTaxPointDate writes a credit note's tax point date as
-// cbc:TaxPointDate, whatever the name of the field holding it.
-type creditNoteTaxPointDate string
-
-// MarshalXML writes the date as cbc:TaxPointDate, nothing when it is empty.
-func (d creditNoteTaxPointDate) MarshalXML(e *xml.Encoder, _ xml.StartElement) error {
-	if d == "" {
-		return nil
+// MarshalXML writes the document in the field order of its own schema.
+func (ui Invoice) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	// Name the root after the document, when it has a name
+	if ui.XMLName.Local != "" {
+		start.Name = ui.XMLName
 	}
-	return e.EncodeElement(string(d), xml.StartElement{Name: xml.Name{Local: "cbc:TaxPointDate"}})
+
+	// Write a credit note in its own order
+	if ui.getInvoiceTypeBasedOnXMLName() == bill.InvoiceTypeCreditNote {
+		return e.EncodeElement(newCreditNote(&ui), start)
+	}
+
+	// Write an invoice as it is, through a type without this method
+	type invoice Invoice
+	return e.EncodeElement(invoice(ui), start)
 }
